@@ -1,0 +1,3560 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LED Панель — Эмулятор и Веб-интерфейс LedPanelLite_ESP8266 v6</title>
+  <style>
+    /* ================= ОРИГИНАЛЬНЫЕ CSS-ПЕРЕМЕННЫЕ И СТИЛИ WEB_HTML (1-в-1) ================= */
+    :root{--bg:#121318;--card:#1c1f29;--acc:#3b82f6;--txt:#e5e7eb;--mut:#9ca3af;--b:#2d3142}
+    *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+    body{margin:0;background:#0b0c10;color:var(--txt);overflow-x:hidden}
+
+    /* ================= ДВУХЗОННЫЙ АДАПТИВНЫЙ МАКЕТ (ЭМУЛЯТОР + ВЕБ-ПАНЕЛЬ) ================= */
+    .app-shell{
+      display:flex;
+      gap:18px;
+      max-width:1160px;
+      margin:0 auto;
+      padding:12px;
+      align-items:flex-start;
+      justify-content:center;
+    }
+    .emu-col{
+      width:420px;
+      flex:0 0 420px;
+      position:sticky;
+      top:12px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .web-col{
+      flex:1;
+      min-width:0;
+      max-width:680px;
+      width:100%;
+      background:var(--bg);
+      border:1px solid #1e212e;
+      border-radius:14px;
+      padding:12px;
+      box-shadow:0 12px 32px rgba(0,0,0,.35);
+    }
+    @media (max-width:960px){
+      .app-shell{flex-direction:column;align-items:center;padding:8px;gap:12px}
+      .emu-col{position:static;width:100%;max-width:680px;flex:none}
+      .web-col{max-width:680px;padding:10px}
+    }
+
+    /* ================= СТИЛИ ОРИГИНАЛЬНОЙ ВЕБ-ПАНЕЛИ (ТОЧНОЕ СООТВЕТСТВИЕ СКЕТЧУ) ================= */
+    h2,h3{margin:8px 0;font-weight:600}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+    .tab{flex:1;padding:10px;border:0;border-radius:8px;background:var(--card);color:var(--mut);cursor:pointer;font-weight:600;white-space:nowrap}
+    .tab.a{background:var(--acc);color:#fff}
+    .card{background:var(--card);border:1px solid var(--b);border-radius:10px;padding:12px;margin-bottom:10px}
+    .pane{display:none}.pane.a{display:block}
+    button{background:var(--acc);color:#fff;border:0;padding:8px 14px;border-radius:7px;cursor:pointer;font-size:14px}
+    button.s{background:#2d3142} button.d{background:#dc2626} button.ok{background:#16a34a}
+    button:disabled{opacity:.42;cursor:not-allowed}
+    input,select{background:#11131a;color:#fff;border:1px solid var(--b);border-radius:6px;padding:7px;font-size:14px;max-width:100%}
+    input[type=range]{width:100%;padding:0} input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+    label{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px;margin:4px 0}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+    .efw{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:7px;background:#232736;border:1px solid transparent}
+    .efw.a{border-color:var(--acc);background:#1e3a5f}
+    .efw.off{opacity:.48}
+    .efb{flex:1;background:none;border:0;color:var(--txt);text-align:left;padding:2px 0;cursor:pointer;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .tag{padding:3px 7px;font-size:12px;background:#2d3142}
+    .eye{padding:6px 9px;background:#2d3142;font-size:14px;line-height:1}
+    small{color:var(--mut)}
+    body.off .pane{opacity:.45}
+    #net{display:none;position:sticky;top:0;z-index:9;background:#dc2626;color:#fff;padding:9px 12px;border-radius:8px;margin-bottom:8px;font-size:14px}
+    #sv{position:fixed;right:10px;bottom:10px;padding:6px 12px;border-radius:8px;font-size:13px;color:#fff;background:#b8860b;display:none;z-index:50}
+    #sv.ok{background:#2e8b57}
+    #sv.d{background:#dc2626}
+
+    /* ================= СТИЛИ ЭМУЛЯТОРА LED-МАТРИЦЫ ================= */
+    .matrix-bezel{
+      background:linear-gradient(160deg,#191c25 0%,#101218 100%);
+      border:1px solid #2b3042;
+      border-radius:16px;
+      padding:12px;
+      box-shadow:0 16px 36px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
+    }
+    .emu-hdr{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+      margin-bottom:10px;
+      flex-wrap:wrap;
+    }
+    .emu-title{
+      font-size:14px;
+      font-weight:700;
+      letter-spacing:.2px;
+      display:flex;
+      align-items:center;
+      gap:7px;
+    }
+    .status-dot{
+      width:8px;height:8px;border-radius:50%;
+      background:#22c55e;
+      box-shadow:0 0 8px #22c55e;
+      display:inline-block;
+    }
+    .status-dot.off{background:#64748b;box-shadow:none}
+    .status-dot.reb{background:#f59e0b;box-shadow:0 0 8px #f59e0b}
+    .status-dot.err{background:#ef4444;box-shadow:0 0 8px #ef4444}
+    .pill-btn{
+      padding:5px 10px;
+      font-size:12px;
+      border-radius:7px;
+      background:#232736;
+      color:#cbd5e1;
+      border:1px solid #32384d;
+    }
+    .pill-btn.active{
+      background:#1d4ed8;
+      border-color:#60a5fa;
+      color:#fff;
+    }
+    .matrix-stage{
+      position:relative;
+      width:100%;
+      aspect-ratio:1/1;
+      max-height:396px;
+      background:#06070a;
+      border-radius:12px;
+      border:2px solid #222634;
+      box-shadow:inset 0 0 24px rgba(0,0,0,.95);
+      overflow:hidden;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+    @media (max-width:960px){
+      .matrix-stage{max-height:320px}
+    }
+    #ledCanvas{
+      display:block;
+      width:100%;
+      height:100%;
+    }
+    .reboot-banner{
+      display:none;
+      position:absolute;
+      inset:0;
+      background:rgba(6,7,10,.86);
+      align-items:center;
+      justify-content:center;
+      flex-direction:column;
+      gap:6px;
+      color:#fbbf24;
+      font-weight:600;
+      font-size:14px;
+      letter-spacing:.3px;
+      z-index:4;
+    }
+    .reboot-banner.show{display:flex}
+    .telem-grid{
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:6px;
+      margin-top:10px;
+    }
+    .t-badge{
+      background:#12141c;
+      border:1px solid #252938;
+      border-radius:8px;
+      padding:6px 8px;
+      font-size:11.5px;
+      line-height:1.35;
+      color:var(--mut);
+    }
+    .t-badge b{color:var(--txt);font-weight:600}
+    .t-badge .warn{color:#f59e0b}
+    .hw-bar{
+      background:#151822;
+      border:1px solid #252938;
+      border-radius:12px;
+      padding:10px;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+    .hw-btn{
+      background:linear-gradient(180deg,#2d3347 0%,#1f2332 100%);
+      border:1px solid #424a66;
+      color:#f8fafc;
+      padding:8px 12px;
+      border-radius:8px;
+      font-size:12.5px;
+      font-weight:600;
+      user-select:none;
+      -webkit-user-select:none;
+      touch-action:manipulation;
+      transition:transform .06s ease, box-shadow .06s ease;
+    }
+    .hw-btn:active,.hw-btn.pressed{
+      transform:translateY(1px);
+      background:#1e3a8a;
+      border-color:#60a5fa;
+      box-shadow:0 0 10px rgba(59,130,246,.4);
+    }
+    .hw-hint{font-size:11px;color:#8b93a7;line-height:1.35}
+    .sim-log{
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      font-size:11.5px;
+      color:#cbd5e1;
+      background:#0c0e14;
+      border:1px solid #232736;
+      border-radius:7px;
+      padding:7px 9px;
+      word-break:break-word;
+      min-height:32px;
+    }
+
+    /* ================= НЕБЛОКИРУЮЩЕЕ МОДАЛЬНОЕ ОКНО (ВМЕСТО alert/confirm) ================= */
+    #dlgBg{
+      display:none;
+      position:fixed;
+      inset:0;
+      background:rgba(0,0,0,.65);
+      z-index:100;
+      align-items:center;
+      justify-content:center;
+      padding:16px;
+    }
+    #dlgBg.open{display:flex}
+    #dlgBox{
+      background:var(--card);
+      border:1px solid var(--b);
+      border-radius:10px;
+      padding:16px;
+      max-width:420px;
+      width:100%;
+      box-shadow:0 16px 40px rgba(0,0,0,.6);
+    }
+    #dlgMsg{margin:0 0 14px;font-size:14px;line-height:1.45;color:var(--txt);white-space:pre-line}
+    #dlgBtns{display:flex;gap:8px;justify-content:flex-end}
+  </style>
+</head>
+<body>
+  <!-- Плавающий индикатор отложенной записи во Flash -->
+  <div id="sv"></div>
+
+  <div class="app-shell">
+    <!-- ==================== ЛЕВАЯ/ВЕРХНЯЯ ЗОНА: ЭМУЛЯТОР LED-МАТРИЦЫ ==================== -->
+    <aside class="emu-col">
+      <div class="matrix-bezel">
+        <div class="emu-hdr">
+          <div class="emu-title">
+            <span id="emuDot" class="status-dot"></span>
+            <span id="emuStatusTxt">LED Матрица</span>
+          </div>
+          <div class="row" style="gap:6px">
+            <button type="button" id="btnWire" class="pill-btn" onclick="toggleWiring()">Схема диодов</button>
+          </div>
+        </div>
+
+        <div id="matrixStage" class="matrix-stage">
+          <canvas id="ledCanvas"></canvas>
+          <div id="rebootOverlay" class="reboot-banner">
+            <span>⟳ Перезагрузка ESP8266…</span>
+            <small style="color:#cbd5e1;font-weight:400">Применение параметров матрицы</small>
+          </div>
+        </div>
+
+        <!-- Живая телеметрия железа -->
+        <div class="telem-grid">
+          <div class="t-badge">Матрица: <b id="telRes">16×16 = 256 LED</b></div>
+          <div class="t-badge">Режим: <b id="telMode">Демо · Огонь</b></div>
+          <div class="t-badge">Ток: <b id="telMa">0 / 3000 мА</b></div>
+          <div class="t-badge">Яркость: <b id="telBr">64 / 255</b></div>
+          <div class="t-badge" style="grid-column:1/-1">Железо: <b id="telHw">Лента GPIO4 (GRB) · Кнопка GPIO5 · Реле выкл</b></div>
+        </div>
+      </div>
+
+      <!-- Аппаратная кнопка GPIO и панель симуляции -->
+      <div class="hw-bar">
+        <div class="row" style="justify-content:space-between">
+          <button type="button" id="hwBtn" class="hw-btn">🔘 Кнопка (GPIO5)</button>
+          <label style="margin:0;cursor:pointer;color:#cbd5e1;font-size:12px">
+            <input id="simOfflineChk" type="checkbox" onchange="toggleSimOffline(this.checked)">
+            Потеря связи
+          </label>
+        </div>
+        <div class="hw-hint">
+          Кнопка: 1× вкл/выкл · 2× след. эффект · 3× авторежим · 4× показать IP · удержание = яркость
+        </div>
+        <div class="row" style="justify-content:space-between">
+          <div class="row" style="gap:6px">
+            <button type="button" class="pill-btn" onclick="testTimerAction()">Тест таймера</button>
+            <button type="button" class="pill-btn" onclick="resetEmulator()">Сброс</button>
+          </div>
+          <small id="telUptime">Uptime: 0с</small>
+        </div>
+        <div id="simLog" class="sim-log">Готово: эмулятор LedPanelLite_ESP8266 v6 запущен (16×16).</div>
+      </div>
+    </aside>
+
+    <!-- ==================== ПРАВАЯ/ОСНОВНАЯ ЗОНА: ТОЧНЫЙ WEB_HTML 1-в-1 ==================== -->
+    <main class="web-col">
+      <div id="net">⚠ Нет связи с панелью. Последний ответ: <span id="netT">—</span>. Проверьте питание и Wi-Fi, страница подключится сама.</div>
+
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 id="title">LED Панель</h2>
+        <div class="row">
+          <button id="btnPwr" onclick="cmd('pwr')">ВКЛ/ВЫКЛ</button>
+          <button class="s" onclick="cmd('nclk')">Ночн.часы</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab a" onclick="sw(0)">Эффекты</button>
+        <button class="tab" onclick="sw(1)">Бегущая строка</button>
+        <button class="tab" onclick="sw(2)">Таймеры</button>
+        <button class="tab" onclick="sw(3)">Настройки</button>
+      </div>
+
+      <!-- ВКЛАДКА 0: ЭФФЕКТЫ -->
+      <div id="p0" class="pane a">
+        <div class="card">
+          <label>Яркость: <b id="vBr">64</b></label>
+          <input id="br" type="range" min="4" max="255" oninput="vBr.innerText=this.value" onchange="cmd('br',this.value)">
+          <label>Скорость эффекта: <b id="vSp">120</b></label>
+          <input id="sp" type="range" min="1" max="255" oninput="vSp.innerText=this.value" onchange="cmd('sp',this.value)">
+          <label>Масштаб / вариант: <b id="vSc">128</b></label>
+          <input id="sc" type="range" min="0" max="255" oninput="vSc.innerText=this.value" onchange="cmd('sc',this.value)">
+          <div class="row" style="margin-top:8px">
+            <label><input id="dm" type="checkbox" onchange="cmd('dm',this.checked?1:0)">Авторежим (демо)</label>
+            <label><input id="rn" type="checkbox" onchange="cmd('rn',this.checked?1:0)">Случайно</label>
+            <button class="s" onclick="cmd('next')">След. эффект ⏭</button>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <label>Менять эффект каждые (сек):<input id="autoSec" type="number" style="width:65px" onchange="saveCfg()"></label>
+            <label>Вернуться в авторежим через (мин, 0 = не возвращаться):<input id="idleMin" type="number" style="width:65px" onchange="saveCfg()"></label>
+          </div>
+          <small>Авторежим сам листает эффекты, отмеченные галочками. Если выбрать эффект вручную, авторежим выключается, а после указанного числа минут без нажатий (в вебе или кнопкой) панель сама вернётся к автосмене.</small>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <small>Галочка = участвует в авторежиме</small>
+            <div class="row">
+              <button class="tag" onclick="cmd('edall',1)">Вкл. все</button>
+              <button class="tag" onclick="cmd('edall',0)">Выкл. все</button>
+            </div>
+          </div>
+          <div id="effs" class="grid"></div>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА 1: БЕГУЩАЯ СТРОКА -->
+      <div id="p1" class="pane">
+        <div class="card">
+          <h3>Отправить сейчас</h3>
+          <div class="row">
+            <input id="immTxt" style="flex:1" placeholder="Введите текст...">
+            <button onclick="showImm()">Показать</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Общие параметры строки</h3>
+          <div class="row">
+            <label><input id="txtEn" type="checkbox">Показывать строки</label>
+            <label><input id="txtRnd" type="checkbox">Случайный порядок</label>
+            <label>Интервал(с):<input id="txtInt" type="number" style="width:75px"></label>
+            <label>Скорость(мс):<input id="txtSpd" type="number" style="width:70px"></label>
+            <label>Сдвиг Y:<input id="txtY" type="number" style="width:60px"></label>
+            <button class="ok" onclick="saveCfg()">Сохранить</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Редактор строк (30 слотов)</h3>
+          <div class="row" style="margin-bottom:8px">
+            <select id="tSlot" style="max-width:100%" onchange="loadSlot()"></select>
+            <div id="tMem" style="font-size:12px;opacity:.7"></div>
+            <label><input id="sEn" type="checkbox">Активна</label>
+          </div>
+          <input id="sTxt" style="width:100%;margin-bottom:6px" placeholder="Текст строки">
+          <div class="row" style="margin-bottom:8px">
+            <small>Вставить:</small>
+            <button class="tag" onclick="ins('{T}')">Время</button>
+            <button class="tag" onclick="ins('{D}')">Дата</button>
+            <button class="tag" onclick="ins('{W}')">Погода</button>
+            <button class="tag" onclick="ins('{C}')">Темп.</button>
+            <button class="tag" onclick="ins('{R}')">Отсчёт</button>
+          </div>
+          <div class="row" style="margin-bottom:8px">
+            <label>Цвет:<input id="sCol" type="color" value="#ffffff"></label>
+            <label><input id="sRnb" type="checkbox">Радужный текст</label>
+            <label>Фон:<select id="sBgEff"></select></label>
+          </div>
+
+          <div class="card" style="background:#151821">
+            <label><input id="sTmOn" type="checkbox">Показывать только в промежуток времени</label>
+            <div class="row">
+              <label>С:<input id="sTmF" type="time" value="01:00"></label>
+              <label>По:<input id="sTmT" type="time" value="03:00"></label>
+            </div>
+            <label><input id="sGuar" type="checkbox">Гарантированно показать один раз за промежуток (мимо общего интервала)</label>
+          </div>
+
+          <div class="card" style="background:#151821">
+            <b>Цепочка</b>
+            <div class="row">
+              <label>После этой строки показать строку №:<input id="sNxt" type="number" min="0" max="30" style="width:60px"></label>
+              <small>0 - не продолжать</small>
+            </div>
+            <div class="row">
+              <label>через (сек):<input id="sNxtSec" type="number" min="0" max="65000" style="width:75px"></label>
+              <small>0 - через общий интервал</small>
+            </div>
+            <label><input id="sChOnly" type="checkbox">Только как продолжение цепочки (в общую очередь не входит)</label>
+          </div>
+
+          <div class="card" style="background:#151821">
+            <label><input id="sCntOn" type="checkbox">Обратный отсчёт до даты</label>
+            <div class="row">
+              <input id="sCntDt" type="datetime-local">
+              <label><input id="sCntYr" type="checkbox">Каждый год</label>
+            </div>
+          </div>
+
+          <div class="card" style="background:#151821">
+            <label><input id="sSchOn" type="checkbox">Показывать только в период дат</label>
+            <div class="row">
+              <label>С:<input id="sSchF" type="date"></label>
+              <label>По:<input id="sSchT" type="date"></label>
+              <label><input id="sSchYr" type="checkbox">Каждый год</label>
+            </div>
+          </div>
+
+          <div class="row">
+            <button class="ok" onclick="saveSlot()">Сохранить строку</button>
+            <button class="s" onclick="previewSlot()">👁 Посмотреть сейчас</button>
+          </div>
+          <small>«Посмотреть сейчас» показывает строку из формы, даже не сохранённую и вне расписания.</small>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА 2: ТАЙМЕРЫ -->
+      <div id="p2" class="pane">
+        <div class="card">
+          <h3>Таймеры по времени + Рассвет/Закат</h3>
+          <div id="tmrs"></div>
+          <button class="ok" style="margin-top:8px" onclick="saveTmrs()">Сохранить таймеры</button>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА 3: НАСТРОЙКИ -->
+      <div id="p3" class="pane">
+        <div class="card">
+          <h3>Wi-Fi и Сеть</h3>
+          <div class="row">
+            <label>SSID:<input id="ssid"></label>
+            <label>Пароль:<input id="pass" type="password"><button type="button" class="eye" onclick="togP('pass')">👁</button></label>
+            <label>Имя AP:<input id="apName"></label>
+            <label>Пароль AP:<input id="apPass" type="password"><button type="button" class="eye" onclick="togP('apPass')">👁</button></label>
+            <label>Пароль прошивки по воздуху (после смены - перезагрузка):<input id="otaPass" type="password"><button type="button" class="eye" onclick="togP('otaPass')">👁</button></label>
+            <label>Hostname:<input id="host"></label>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <label><input id="useDHCP" type="checkbox" onchange="updIP()">DHCP (авто-IP; снимите для статичного)</label>
+            <label>Стат.IP:<input id="ip" style="width:125px"></label>
+            <label>Шлюз (роутер):<input id="gtw" style="width:125px"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Матрица и железо ESP8266 (требует перезагрузки)</h3>
+          <small>Пины NodeMCU/Wemos: D0=16, D1=5, D2=4, D3=0, D4=2, D5=14, D6=12, D7=13, D8=15. Для ленты доступны: 5, 4, 2, 14, 12, 13</small>
+          <div class="row" style="margin-top:6px">
+            <label>Ширина:<input id="width" type="number" style="width:65px"></label>
+            <label>Высота:<input id="height" type="number" style="width:65px"></label>
+            <label>Тип:<select id="mType"><option value="0">Зигзаг</option><option value="1">Параллель</option></select></label>
+            <label>Угол:<select id="angle" onchange="updDir()"><option value="0">Лев.низ</option><option value="1">Лев.верх</option><option value="2">Прав.верх</option><option value="3">Прав.низ</option></select></label>
+            <label>Напр.:<select id="dir"><option value="0">Вправо</option><option value="1">Вверх</option><option value="2">Влево</option><option value="3">Вниз</option></select></label>
+            <label>Цвет:<select id="colOrd"><option value="0">GRB</option><option value="1">RGB</option><option value="2">RBG</option><option value="3">GBR</option><option value="4">BRG</option><option value="5">BGR</option></select></label>
+            <label>Пин ленты:<input id="ledPin" type="number" style="width:60px"></label>
+            <label>Лимит мА:<input id="curLim" type="number" style="width:80px"></label>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <label><input id="btnEn" type="checkbox">Кнопка</label>
+            <label>Пин:<input id="btnPin" type="number" style="width:55px"></label>
+            <label>Тип:<select id="btnType"><option value="1">Тактовая</option><option value="0">Сенсор</option></select></label>
+            <label><input id="pwrEn" type="checkbox">Реле питания</label>
+            <label>Пин:<input id="pwrPin" type="number" style="width:55px"></label>
+            <label><input id="pwrHi" type="checkbox">Актив.HIGH</label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Часы, Время и Погода</h3>
+          <div class="row">
+            <label>NTP:<input id="ntp"></label>
+            <label>TZ:<input id="tz" style="width:100px"></label>
+            <label>Цвет часов:<input id="clkCol" type="color"></label>
+            <label>Ночн.цвет:<select id="nClkCol"><option value="0">Красный</option><option value="1">Зелёный</option><option value="2">Синий</option><option value="3">Голубой</option><option value="4">Пурпур</option><option value="5">Жёлтый</option><option value="6">Белый</option></select></label>
+            <label>Ночн.ярк.:<input id="nClkBr" type="number" style="width:65px"></label>
+            <label><input id="clkRound" type="checkbox">Круглый 3x5</label>
+            <label><input id="clk12" type="checkbox">12ч</label>
+            <label><input id="clkTemp" type="checkbox">Темп. в часах</label>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <label>Погода:<select id="wSrc"><option value="0">Выкл</option><option value="1">Яндекс</option><option value="2">OpenWeatherMap</option></select></label>
+            <label>Город / ID:<input id="wCity"></label>
+            <label>API ключ OWM:<input id="wKey"></label>
+            <label>Период(мин):<input id="wPerMin" type="number" style="width:65px"></label>
+            <label><input id="wFar" type="checkbox">°F</label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Резервная копия настроек</h3>
+          <small>Сохраняет и восстанавливает Wi-Fi, матрицу, эффекты, таймеры и все 30 фраз.</small>
+          <div class="row" style="margin-top:8px">
+            <button class="s" onclick="downloadBk()">Скачать файл (.bin)</button>
+            <input id="bkFile" type="file" accept=".bin" style="max-width:220px">
+            <button class="d" onclick="restoreBk()">Восстановить</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="ok" onclick="saveCfg(false)">Сохранить</button>
+          <button class="d" onclick="saveCfg(true)">Сохранить и перезагрузить</button>
+          <button class="s" onclick="syncTime()">Синхр. время с браузера</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Неблокирующее диалоговое окно (вместо запрещённых alert/confirm) -->
+  <div id="dlgBg" role="dialog" aria-modal="true">
+    <div id="dlgBox">
+      <p id="dlgMsg"></p>
+      <div id="dlgBtns"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. УТИЛИТЫ И МОДАЛЬНЫЕ ДИАЛОГИ (БЕЗ alert/confirm)
+    // =========================================================================
+    const $ = id => document.getElementById(id);
+    const p2 = n => String(n).padStart(2, '0');
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const mapRange = (v, inLo, inHi, outLo, outHi) => outLo + ((v - inLo) * (outHi - outLo)) / (inHi - inLo);
+    const map8 = (v, lo, hi) => Math.floor(lo + ((v & 255) * (hi - lo)) / 255);
+    const UTF8 = new TextEncoder();
+
+    function showMsg(msg) {
+      return new Promise(resolve => {
+        const bg = $('dlgBg'), btns = $('dlgBtns');
+        $('dlgMsg').textContent = msg;
+        btns.innerHTML = '';
+        const ok = document.createElement('button');
+        ok.textContent = 'ОК';
+        ok.onclick = () => { bg.classList.remove('open'); resolve(true); };
+        btns.appendChild(ok);
+        bg.classList.add('open');
+        ok.focus();
+      });
+    }
+
+    function showConfirm(msg) {
+      return new Promise(resolve => {
+        const bg = $('dlgBg'), btns = $('dlgBtns');
+        $('dlgMsg').textContent = msg;
+        btns.innerHTML = '';
+        const cancel = document.createElement('button');
+        cancel.className = 's';
+        cancel.textContent = 'Отмена';
+        cancel.onclick = () => { bg.classList.remove('open'); resolve(false); };
+        const ok = document.createElement('button');
+        ok.className = 'd';
+        ok.textContent = 'Подтвердить';
+        ok.onclick = () => { bg.classList.remove('open'); resolve(true); };
+        btns.appendChild(cancel);
+        btns.appendChild(ok);
+        bg.classList.add('open');
+        ok.focus();
+      });
+    }
+
+    function setSimLog(text) {
+      const el = $('simLog');
+      if (el) el.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+    }
+
+    // =========================================================================
+    // 2. КОНСТАНТЫ ПРОШИВКИ LedPanelLite_ESP8266 v6
+    // =========================================================================
+    const EFF_NAMES = [
+      'Часы', 'Радуга', 'Огонь', 'Снегопад', 'Дождь', 'Звездопад',
+      'Звёзды', 'Штора', 'Светлячки', 'Конфетти', 'Фейерверк',
+      'Северное сияние', 'Пейнтбол', 'Водоворот', 'Червячки', 'Кубик', 'Синусы',
+      'Вышиванка', 'Кубик Рубика', 'Тени', 'Мерцание', 'Поток', 'Полосы',
+      'Цветной шум', 'Облака', 'Лава', 'Плазма', 'Бензин на воде',
+      'Павлин', 'Зебра', 'Шумящий лес', 'Морской прибой', 'Погода'
+    ];
+    const COL_ORDER_NAMES = ['GRB', 'RGB', 'RBG', 'GBR', 'BRG', 'BGR'];
+    const EFF_COUNT = EFF_NAMES.length;
+    const EFF_CLOCK = 0, EFF_FIRE = 2, EFF_STARS = 6, EFF_FIREWORKS = 10, EFF_WEATHER = 32;
+    const TEXT_SLOTS = 30, TEXT_MAX = 608, TEXT_BUDGET = 10240, MAX_LEDS = 1024;
+
+    // Точные шрифты цифр из скетча (.ino)
+    const FONT_3X5 = [
+      [0x1F,0x11,0x1F],[0x00,0x1F,0x00],[0x17,0x15,0x1D],[0x11,0x15,0x1F],[0x1C,0x04,0x1F],
+      [0x1D,0x15,0x17],[0x1F,0x15,0x17],[0x10,0x10,0x1F],[0x1F,0x15,0x1F],[0x1D,0x15,0x1F]
+    ];
+    const FONT_3X5_S = [
+      [0x0E,0x11,0x0E],[0x08,0x1F,0x00],[0x13,0x15,0x09],[0x11,0x15,0x0A],[0x18,0x04,0x1F],
+      [0x1D,0x15,0x16],[0x0F,0x15,0x17],[0x10,0x13,0x1C],[0x0A,0x15,0x0A],[0x1D,0x15,0x1E]
+    ];
+    const FONT_5X7 = [
+      [0x3E,0x41,0x41,0x41,0x3E],[0x00,0x42,0x7F,0x40,0x00],[0x42,0x61,0x51,0x49,0x46],
+      [0x21,0x41,0x45,0x4B,0x31],[0x18,0x14,0x12,0x7F,0x10],[0x27,0x45,0x45,0x45,0x39],
+      [0x3C,0x4A,0x49,0x49,0x30],[0x01,0x71,0x09,0x05,0x03],[0x36,0x49,0x49,0x49,0x36],
+      [0x06,0x49,0x49,0x29,0x1E]
+    ];
+
+    // Полный 5x7/5x8 растровый шрифт для бегущей строки: ASCII + полная кириллица (А-Я, а-я, Ё, ё) + °
+    // Каждый символ: 7 строк (сверху вниз), по 5 пикселей шириной (строки из '.' и '#')
+    const RAW_GLYPHS = {
+      ' ': ['.....','.....','.....','.....','.....','.....','.....'],
+      '!': ['..#..','..#..','..#..','..#..','..#..','.....','..#..'],
+      '"': ['.#.#.','.#.#.','.....','.....','.....','.....','.....'],
+      '#': ['.#.#.','#####','.#.#.','.#.#.','#####','.#.#.','.....'],
+      '$': ['..#..','.####','#.#..','.###.','..#.#','####.','..#..'],
+      '%': ['##..#','##.#.','..#..','.#...','#..##','.....','.....'],
+      '&': ['.##..','#..#.','.##..','#.#.#','#..#.','#..#.','.###.'],
+      "'": ['..#..','..#..','.....','.....','.....','.....','.....'],
+      '(': ['...#.','..#..','.#...','.#...','.#...','..#..','...#.'],
+      ')': ['.#...','..#..','...#.','...#.','...#.','..#..','.#...'],
+      '*': ['.....','.#.#.','..#..','#####','..#..','.#.#.','.....'],
+      '+': ['.....','..#..','..#..','#####','..#..','..#..','.....'],
+      ',': ['.....','.....','.....','.....','..#..','..#..','.#...'],
+      '-': ['.....','.....','.....','#####','.....','.....','.....'],
+      '.': ['.....','.....','.....','.....','.....','.##..','.##..'],
+      '/': ['....#','...#.','...#.','..#..','.#...','.#...','#....'],
+      '0': ['.###.','#..##','#.#.#','#.#.#','##..#','#...#','.###.'],
+      '1': ['..#..','.###.','..#..','..#..','..#..','..#..','.###.'],
+      '2': ['.###.','#...#','....#','..##.','.#...','#....','#####'],
+      '3': ['.###.','#...#','....#','..##.','....#','#...#','.###.'],
+      '4': ['...#.','..##.','.#.#.','#..#.','#####','...#.','...#.'],
+      '5': ['#####','#....','####.','....#','....#','#...#','.###.'],
+      '6': ['..##.','.#...','#....','####.','#...#','#...#','.###.'],
+      '7': ['#####','....#','...#.','..#..','.#...','.#...','.#...'],
+      '8': ['.###.','#...#','#...#','.###.','#...#','#...#','.###.'],
+      '9': ['.###.','#...#','#...#','.####','....#','...#.','.##..'],
+      ':': ['.....','..#..','..#..','.....','..#..','..#..','.....'],
+      ';': ['.....','..#..','..#..','.....','..#..','..#..','.#...'],
+      '<': ['...#.','..#..','.#...','#....','.#...','..#..','...#.'],
+      '=': ['.....','.....','#####','.....','#####','.....','.....'],
+      '>': ['.#...','..#..','...#.','....#','...#.','..#..','.#...'],
+      '?': ['.###.','#...#','....#','..##.','..#..','.....','..#..'],
+      '@': ['.###.','#...#','#.##.','#.#.#','#.##.','#....','.###.'],
+      '°': ['.##..','#..#.','.##..','.....','.....','.....','.....'],
+      // Латиница A-Z
+      'A': ['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+      'B': ['####.','#...#','#...#','####.','#...#','#...#','####.'],
+      'C': ['.###.','#...#','#....','#....','#....','#...#','.###.'],
+      'D': ['####.','#...#','#...#','#...#','#...#','#...#','####.'],
+      'E': ['#####','#....','#....','####.','#....','#....','#####'],
+      'F': ['#####','#....','#....','####.','#....','#....','#....'],
+      'G': ['.###.','#...#','#....','#.###','#...#','#...#','.###.'],
+      'H': ['#...#','#...#','#...#','#####','#...#','#...#','#...#'],
+      'I': ['.###.','..#..','..#..','..#..','..#..','..#..','.###.'],
+      'J': ['..###','...#.','...#.','...#.','...#.','#..#.','.##..'],
+      'K': ['#...#','#..#.','#.#..','##...','#.#..','#..#.','#...#'],
+      'L': ['#....','#....','#....','#....','#....','#....','#####'],
+      'M': ['#...#','##.##','#.#.#','#.#.#','#...#','#...#','#...#'],
+      'N': ['#...#','##..#','#.#.#','#..##','#...#','#...#','#...#'],
+      'O': ['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+      'P': ['####.','#...#','#...#','####.','#....','#....','#....'],
+      'Q': ['.###.','#...#','#...#','#...#','#.#.#','#..#.','.###.'],
+      'R': ['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
+      'S': ['.####','#....','#....','.###.','....#','....#','####.'],
+      'T': ['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+      'U': ['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
+      'V': ['#...#','#...#','#...#','#...#','#...#','.#.#.','..#..'],
+      'W': ['#...#','#...#','#...#','#.#.#','#.#.#','##.##','#...#'],
+      'X': ['#...#','#...#','.#.#.','..#..','.#.#.','#...#','#...#'],
+      'Y': ['#...#','#...#','.#.#.','..#..','..#..','..#..','..#..'],
+      'Z': ['#####','....#','...#.','..#..','.#...','#....','#####'],
+      // Латиница a-z
+      'a': ['.....','.....','.###.','....#','.####','#...#','.####'],
+      'b': ['#....','#....','####.','#...#','#...#','#...#','####.'],
+      'c': ['.....','.....','.###.','#....','#....','#...#','.###.'],
+      'd': ['....#','....#','.####','#...#','#...#','#...#','.####'],
+      'e': ['.....','.....','.###.','#...#','#####','#....','.###.'],
+      'f': ['..##.','.#...','####.','.#...','.#...','.#...','.#...'],
+      'g': ['.....','.....','.####','#...#','.####','....#','.###.'],
+      'h': ['#....','#....','####.','#...#','#...#','#...#','#...#'],
+      'i': ['..#..','.....','.###.','..#..','..#..','..#..','.###.'],
+      'j': ['...#.','.....','..##.','...#.','...#.','#..#.','.##..'],
+      'k': ['#....','#....','#..#.','#.#..','##...','#.#..','#..#.'],
+      'l': ['.##..','..#..','..#..','..#..','..#..','..#..','.###.'],
+      'm': ['.....','.....','##.#.','#.#.#','#.#.#','#.#.#','#...#'],
+      'n': ['.....','.....','####.','#...#','#...#','#...#','#...#'],
+      'o': ['.....','.....','.###.','#...#','#...#','#...#','.###.'],
+      'p': ['.....','.....','####.','#...#','####.','#....','#....'],
+      'q': ['.....','.....','.####','#...#','.####','....#','....#'],
+      'r': ['.....','.....','#.###','##...','#....','#....','#....'],
+      's': ['.....','.....','.####','#....','.###.','....#','####.'],
+      't': ['.#...','.#...','####.','.#...','.#...','.#..#','..##.'],
+      'u': ['.....','.....','#...#','#...#','#...#','#...#','.####'],
+      'v': ['.....','.....','#...#','#...#','#...#','.#.#.','..#..'],
+      'w': ['.....','.....','#...#','#...#','#.#.#','#.#.#','.#.#.'],
+      'x': ['.....','.....','#...#','.#.#.','..#..','.#.#.','#...#'],
+      'y': ['.....','.....','#...#','#...#','.####','....#','.###.'],
+      'z': ['.....','.....','#####','...#.','..#..','.#...','#####'],
+      // Кириллица А-Я, Ё
+      'А': ['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+      'Б': ['#####','#....','#....','####.','#...#','#...#','####.'],
+      'В': ['####.','#...#','#...#','####.','#...#','#...#','####.'],
+      'Г': ['#####','#....','#....','#....','#....','#....','#....'],
+      'Д': ['..###','.#..#','.#..#','.#..#','.#..#','#####','#...#'],
+      'Е': ['#####','#....','#....','####.','#....','#....','#####'],
+      'Ё': ['.#.#.','#####','#....','####.','#....','#....','#####'],
+      'Ж': ['#.#.#','#.#.#','.#.#.','..#..','.#.#.','#.#.#','#.#.#'],
+      'З': ['.###.','#...#','....#','..##.','....#','#...#','.###.'],
+      'И': ['#...#','#...#','#..##','#.#.#','##..#','#...#','#...#'],
+      'Й': ['.#.#.','#...#','#..##','#.#.#','##..#','#...#','#...#'],
+      'К': ['#...#','#..#.','#.#..','##...','#.#..','#..#.','#...#'],
+      'Л': ['..###','.#..#','.#..#','.#..#','.#..#','#...#','#...#'],
+      'М': ['#...#','##.##','#.#.#','#.#.#','#...#','#...#','#...#'],
+      'Н': ['#...#','#...#','#...#','#####','#...#','#...#','#...#'],
+      'О': ['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+      'П': ['#####','#...#','#...#','#...#','#...#','#...#','#...#'],
+      'Р': ['####.','#...#','#...#','####.','#....','#....','#....'],
+      'С': ['.###.','#...#','#....','#....','#....','#...#','.###.'],
+      'Т': ['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+      'У': ['#...#','#...#','#...#','.####','....#','...#.','.##..'],
+      'Ф': ['..#..','.###.','#.#.#','#.#.#','.###.','..#..','..#..'],
+      'Х': ['#...#','#...#','.#.#.','..#..','.#.#.','#...#','#...#'],
+      'Ц': ['#..#.','#..#.','#..#.','#..#.','#..#.','#####','....#'],
+      'Ч': ['#...#','#...#','#...#','.####','....#','....#','....#'],
+      'Ш': ['#.#.#','#.#.#','#.#.#','#.#.#','#.#.#','#.#.#','#####'],
+      'Щ': ['#.#.#','#.#.#','#.#.#','#.#.#','#.#.#','#####','....#'],
+      'Ъ': ['##...','.#...','.#...','.###.','.#..#','.#..#','.###.'],
+      'Ы': ['#...#','#...#','#...#','###.#','#.#.#','#.#.#','###.#'],
+      'Ь': ['#....','#....','#....','####.','#...#','#...#','####.'],
+      'Э': ['.###.','#...#','....#','..###','....#','#...#','.###.'],
+      'Ю': ['#.##.','#.#.#','###.#','#.#.#','#.#.#','#.#.#','#.##.'],
+      'Я': ['.####','#...#','#...#','.####','..#.#','.#..#','#...#'],
+      // Кириллица а-я, ё
+      'а': ['.....','.....','.###.','....#','.####','#...#','.####'],
+      'б': ['..###','.#...','#....','####.','#...#','#...#','.###.'],
+      'в': ['.....','.....','####.','#...#','####.','#...#','####.'],
+      'г': ['.....','.....','#####','#....','#....','#....','#....'],
+      'д': ['.....','.....','..###','.#..#','.#..#','#####','#...#'],
+      'е': ['.....','.....','.###.','#...#','#####','#....','.###.'],
+      'ё': ['.#.#.','.....','.###.','#...#','#####','#....','.###.'],
+      'ж': ['.....','.....','#.#.#','.#.#.','..#..','.#.#.','#.#.#'],
+      'з': ['.....','.....','####.','....#','..##.','....#','####.'],
+      'и': ['.....','.....','#...#','#..##','#.#.#','##..#','#...#'],
+      'й': ['..#..','.....','#...#','#..##','#.#.#','##..#','#...#'],
+      'к': ['.....','.....','#..#.','#.#..','##...','#.#..','#..#.'],
+      'л': ['.....','.....','..###','.#..#','.#..#','#...#','#...#'],
+      'м': ['.....','.....','#...#','##.##','#.#.#','#...#','#...#'],
+      'н': ['.....','.....','#...#','#...#','#####','#...#','#...#'],
+      'о': ['.....','.....','.###.','#...#','#...#','#...#','.###.'],
+      'п': ['.....','.....','#####','#...#','#...#','#...#','#...#'],
+      'р': ['.....','.....','####.','#...#','####.','#....','#....'],
+      'с': ['.....','.....','.###.','#....','#....','#...#','.###.'],
+      'т': ['.....','.....','#####','..#..','..#..','..#..','..#..'],
+      'у': ['.....','.....','#...#','#...#','.####','....#','.###.'],
+      'ф': ['.....','..#..','.###.','#.#.#','.###.','..#..','..#..'],
+      'х': ['.....','.....','#...#','.#.#.','..#..','.#.#.','#...#'],
+      'ц': ['.....','.....','#..#.','#..#.','#..#.','#####','....#'],
+      'ч': ['.....','.....','#...#','#...#','.####','....#','....#'],
+      'ш': ['.....','.....','#.#.#','#.#.#','#.#.#','#.#.#','#####'],
+      'щ': ['.....','.....','#.#.#','#.#.#','#.#.#','#####','....#'],
+      'ъ': ['.....','.....','##...','.#...','.###.','.#..#','.###.'],
+      'ы': ['.....','.....','#...#','#...#','###.#','#.#.#','###.#'],
+      'ь': ['.....','.....','#....','#....','####.','#...#','####.'],
+      'э': ['.....','.....','####.','....#','..###','....#','####.'],
+      'ю': ['.....','.....','#.##.','###.#','#.#.#','#.#.#','#.##.'],
+      'я': ['.....','.....','.####','#...#','.####','.#..#','#...#']
+    };
+
+    // Конвертируем строковые шаблоны в быстрые 7-байтовые маски (row 0 = верх, row 6 = низ)
+    const GLYPHS = {};
+    for (const [ch, rows] of Object.entries(RAW_GLYPHS)) {
+      GLYPHS[ch] = rows.map(r => {
+        let mask = 0;
+        for (let c = 0; c < 5; c++) if (r[c] === '#') mask |= (1 << (4 - c));
+        return mask;
+      });
+    }
+
+    // Пиксельные 16x16 иконки погоды (цветовые коды: . = пусто, Y = солнце, O = оранжевый, W = облако, G = серое облако, B = дождь, C = снег, L = молния)
+    const WEATHER_ART = {
+      cloudy: [
+        '................',
+        '.....YYYY.......',
+        '....YYYYYY......',
+        '...YYOOOOYY.....',
+        '...YOOOOOOY.....',
+        '....YYYYWWWWW...',
+        '......WWWWWWWW..',
+        '....WWWWWWWWWWW.',
+        '...WWGGGGGGGGGWW',
+        '...WGGGGGGGGGGGW',
+        '....GGGGGGGGGGG.',
+        '................',
+        '................',
+        '................',
+        '................',
+        '................'
+      ],
+      sunny: [
+        '.......Y........',
+        '....Y..Y..Y.....',
+        '.....Y...Y......',
+        '......YYY.......',
+        '..Y..YOOOY..Y...',
+        '...YYOOOOOYY....',
+        '....YOOOOOY.....',
+        '....YOOOOOY.....',
+        '...YYOOOOOYY....',
+        '..Y..YOOOY..Y...',
+        '......YYY.......',
+        '.....Y...Y......',
+        '....Y..Y..Y.....',
+        '.......Y........',
+        '................',
+        '................'
+      ],
+      rain: [
+        '......WWWWW.....',
+        '....WWWWWWWWW...',
+        '...WWWWWWWWWWW..',
+        '..WWGGGGGGGGGWW.',
+        '..WGGGGGGGGGGGW.',
+        '...GGGGGGGGGGG..',
+        '................',
+        '....B...B...B...',
+        '...B...B...B....',
+        '......B...B.....',
+        '.....B...B......',
+        '................',
+        '................',
+        '................',
+        '................',
+        '................'
+      ]
+    };
+    const WEATHER_COLORS = {
+      Y: [255, 220, 40],
+      O: [255, 145, 0],
+      W: [215, 228, 245],
+      G: [130, 148, 175],
+      B: [60, 150, 255],
+      C: [220, 245, 255],
+      L: [255, 240, 80]
+    };
+
+    // =========================================================================
+    // 3. ВИРТУАЛЬНЫЙ ESP8266: СОСТОЯНИЕ, БУФЕР LED И ПОЛНАЯ ЛОГИКА
+    // =========================================================================
+    function makeDefaultConfig() {
+      return {
+        ssid: '', pass: '', apName: 'PanelAP', apPass: '12341234', otaPass: 'ledpanel', host: 'WiFiPanel',
+        useDHCP: true, ip: '192.168.0.100', gtw: '192.168.0.1',
+        width: 16, height: 16, mType: 0, angle: 1, dir: 3, colOrd: 0, ledPin: 4, curLim: 3000, brightness: 64,
+        btnEn: true, btnPin: 5, btnType: 1, pwrEn: false, pwrPin: 16, pwrHi: true,
+        demo: true, rnd: true, autoSec: 30, idleMin: 5,
+        ntp: 'ntp3.vniiftri.ru', tz: 'MSK-3', clkCol: 0xFFFFFF, nClkCol: 0, nClkBr: 20,
+        clkRound: true, clk12: false, clkTemp: true,
+        wSrc: 2, wCity: 'Moscow', wKey: '', wPerMin: 30, wFar: false,
+        txtEn: true, txtInt: 120, txtSpd: 60, txtY: 0, txtRnd: false
+      };
+    }
+
+    function makeEmptySlot() {
+      return {
+        en: false, txt: '', col: 0xFFFFFF, rnb: false, bgEff: -1,
+        cntOn: false, cY: 2027, cM: 1, cD: 1, cH: 0, cMn: 0, cntYr: true,
+        schOn: false, fY: 2026, fM: 12, fD: 1, tY: 2026, tM: 12, tD: 31, schYr: true,
+        tmOn: false, tmFH: 1, tmFM: 0, tmTH: 3, tmTM: 0,
+        nxt: 0, nxtSec: 0, chOnly: false, guar: false
+      };
+    }
+
+    function makeDefaultTexts() {
+      const arr = Array.from({ length: TEXT_SLOTS }, makeEmptySlot);
+      Object.assign(arr[0], {
+        en: true, txt: 'До Нового года осталось', col: 0x00D0FF, bgEff: EFF_FIREWORKS,
+        cntOn: true, cY: 2027, cM: 1, cD: 1, cH: 0, cMn: 0, cntYr: true,
+        schOn: true, fY: 2026, fM: 12, fD: 1, tY: 2026, tM: 12, tD: 31, schYr: true
+      });
+      Object.assign(arr[1], {
+        en: true, txt: 'Сейчас {T}, на улице {W} {C}', col: 0xFFFFFF, bgEff: -1
+      });
+      Object.assign(arr[2], {
+        en: true, txt: 'Почему уже {T}, а ты всё не спишь?', col: 0xFFAA00, bgEff: EFF_STARS,
+        tmOn: true, tmFH: 1, tmFM: 0, tmTH: 3, tmTM: 0
+      });
+      return arr;
+    }
+
+    const FW = {
+      offline: false,
+      fsOk: true,
+      rebooting: false,
+      rebootTimer: null,
+      bootTime: Date.now(),
+      timeOffsetSec: 0,
+
+      // Текущие активные параметры железа (обновляются после 800мс перезагрузки)
+      cfg: makeDefaultConfig(),
+      savedCfg: makeDefaultConfig(), // хранит сохранённые настройки, которые применятся при перезагрузке
+      effP: EFF_NAMES.map(() => ({ spd: 120, scale: 128, inDemo: true })),
+      timers: [
+        { h: 0, m: 0, act: -3, fired: false },
+        { h: 0, m: 0, act: -3, fired: false },
+        { h: 0, m: 0, act: -3, fired: false },
+        { h: 0, m: 0, act: -3, fired: false },
+        { h: 7, m: 0, act: -3, fired: false },
+        { h: 20, m: 0, act: -3, fired: false }
+      ],
+      texts: makeDefaultTexts(),
+
+      // Пиксельный буфер (NUM_LEDS * 3 байта RGB)
+      leds: new Uint8Array(256 * 3),
+      NUM_LEDS: 256,
+      maxDim: 16,
+      minDim: 16,
+
+      // Состояние воспроизведения
+      isOn: true,
+      isNightClock: false,
+      curEff: EFF_FIRE,
+      loadingFlag: true,
+      dotFlag: true,
+      gHue: 0,
+
+      // Тайминги
+      lastEffMs: 0,
+      lastAutoMs: performance.now(),
+      lastIdleMs: performance.now(),
+      lastHalfSec: performance.now(),
+      lastGuarCheckMs: 0,
+
+      // Отложенная запись во Flash (2,5 с)
+      cfgDirty: false,
+      effDirty: false,
+      saveErr: false,
+      dirtyTimer: null,
+
+      // Погода (эмуляция)
+      weatherOk: true,
+      curTemp: -2,
+      weatherDesc: 'облачно',
+      dawnH: 7, dawnM: 0,
+      duskH: 20, duskM: 0,
+
+      // Бегущая строка
+      textActive: false,
+      activeText: '',
+      activeTextCol: 0xFFFFFF,
+      activeTextRainbow: false,
+      activeTextBgEff: -1,
+      savedEffBeforeText: -1,
+      textOffset: 0,
+      lastTextStepMs: 0,
+      lastTextEndMs: performance.now(),
+      lastTextIdx: -1,
+      chainNext: -1,
+      chainSec: 0,
+      chainVisited: 0,
+      slotLastShown: new Array(TEXT_SLOTS).fill(0),
+      textShownMask: 0,
+      immediateText: '',
+      previewPending: false,
+      previewTxt: '',
+      previewSlot: makeEmptySlot(),
+      textOverlayBuf: null,
+      textOvLow: 0,
+      textOvHigh: 0,
+
+      // Буферы эффектов
+      efState: {},
+
+      // Телеметрия тока и отображение схемы диодов
+      showWiring: false,
+      estMa: 0,
+      powerScale: 1
+    };
+
+    function fwNowDate() {
+      return new Date(Date.now() + FW.timeOffsetSec * 1000);
+    }
+
+    function initMatrixBuffer() {
+      FW.NUM_LEDS = FW.cfg.width * FW.cfg.height;
+      FW.maxDim = Math.max(FW.cfg.width, FW.cfg.height);
+      FW.minDim = Math.min(FW.cfg.width, FW.cfg.height);
+      FW.leds = new Uint8Array(FW.NUM_LEDS * 3);
+      FW.efState = {};
+      FW.loadingFlag = true;
+      resizeCanvas();
+      updateHardwareControlsUI();
+    }
+
+    // Точный маппинг координат из скетча: x=0 слева, y=0 СНИЗУ, y=height-1 СВЕРХУ
+    function getPixelNumber(x, y) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (x < 0 || x >= w || y < 0 || y >= h) return -1;
+      let xx = x, yy = y, ww = w;
+      const a = FW.cfg.angle, d = FW.cfg.dir;
+      if      (a === 0 && d === 0) { xx = x; yy = y; ww = w; }
+      else if (a === 0 && d === 1) { xx = y; yy = x; ww = h; }
+      else if (a === 1 && d === 0) { xx = x; yy = h - 1 - y; ww = w; }
+      else if (a === 1 && d === 3) { xx = h - 1 - y; yy = x; ww = h; }
+      else if (a === 2 && d === 2) { xx = w - 1 - x; yy = h - 1 - y; ww = w; }
+      else if (a === 2 && d === 3) { xx = h - 1 - y; yy = w - 1 - x; ww = h; }
+      else if (a === 3 && d === 2) { xx = w - 1 - x; yy = y; ww = w; }
+      else if (a === 3 && d === 1) { xx = y; yy = w - 1 - x; ww = h; }
+      const idx = (yy % 2 === 0 || FW.cfg.mType === 1) ? (yy * ww + xx) : (yy * ww + ww - 1 - xx);
+      return (idx >= 0 && idx < FW.NUM_LEDS) ? idx : -1;
+    }
+
+    function clearLeds() {
+      FW.leds.fill(0);
+    }
+
+    function drawPixelXY(x, y, r, g, b) {
+      const i = getPixelNumber(x | 0, y | 0);
+      if (i < 0) return;
+      const o = i * 3;
+      FW.leds[o] = r;
+      FW.leds[o + 1] = g;
+      FW.leds[o + 2] = b;
+    }
+
+    function addPixelXY(x, y, r, g, b) {
+      const i = getPixelNumber(x | 0, y | 0);
+      if (i < 0) return;
+      const o = i * 3;
+      FW.leds[o] = Math.min(255, FW.leds[o] + r);
+      FW.leds[o + 1] = Math.min(255, FW.leds[o + 1] + g);
+      FW.leds[o + 2] = Math.min(255, FW.leds[o + 2] + b);
+    }
+
+    function blendPixelXY(x, y, r, g, b, amt) {
+      const i = getPixelNumber(x | 0, y | 0);
+      if (i < 0) return;
+      const o = i * 3;
+      const inv = 255 - amt;
+      FW.leds[o] = (FW.leds[o] * inv + r * amt) >> 8;
+      FW.leds[o + 1] = (FW.leds[o + 1] * inv + g * amt) >> 8;
+      FW.leds[o + 2] = (FW.leds[o + 2] * inv + b * amt) >> 8;
+    }
+
+    function getPixColorXY(x, y) {
+      const i = getPixelNumber(x | 0, y | 0);
+      if (i < 0) return [0, 0, 0];
+      const o = i * 3;
+      return [FW.leds[o], FW.leds[o + 1], FW.leds[o + 2]];
+    }
+
+    function isBlackXY(x, y) {
+      const i = getPixelNumber(x | 0, y | 0);
+      if (i < 0) return true;
+      const o = i * 3;
+      return FW.leds[o] === 0 && FW.leds[o + 1] === 0 && FW.leds[o + 2] === 0;
+    }
+
+    function fadeAll(step) {
+      const scale = Math.max(0, 255 - step);
+      for (let i = 0; i < FW.leds.length; i++) {
+        FW.leds[i] = (FW.leds[i] * scale) >> 8;
+      }
+    }
+
+    function fader(step) {
+      const scale = Math.max(0, 255 - step);
+      for (let i = 0; i < FW.NUM_LEDS; i++) {
+        const o = i * 3;
+        if (FW.leds[o] >= 8 || FW.leds[o + 1] >= 8 || FW.leds[o + 2] >= 8) {
+          FW.leds[o] = (FW.leds[o] * scale) >> 8;
+          FW.leds[o + 1] = (FW.leds[o + 1] * scale) >> 8;
+          FW.leds[o + 2] = (FW.leds[o + 2] * scale) >> 8;
+        } else {
+          FW.leds[o] = FW.leds[o + 1] = FW.leds[o + 2] = 0;
+        }
+      }
+    }
+
+    function shiftDown() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      for (let x = 0; x < w; x++) {
+        for (let y = 0; y < h - 1; y++) {
+          const [r, g, b] = getPixColorXY(x, y + 1);
+          drawPixelXY(x, y, r, g, b);
+        }
+      }
+    }
+
+    function shiftDiag() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      for (let y = 0; y < h - 1; y++) {
+        for (let x = w - 1; x > 0; x--) {
+          const [r, g, b] = getPixColorXY(x - 1, y + 1);
+          drawPixelXY(x, y, r, g, b);
+        }
+      }
+    }
+
+    function blur2d(amount) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const keep = 255 - amount;
+      const seep = amount >> 1;
+      const tmp = new Uint8Array(w * h * 3);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const c = getPixColorXY(x, y);
+          const l = x > 0 ? getPixColorXY(x - 1, y) : c;
+          const r = x < w - 1 ? getPixColorXY(x + 1, y) : c;
+          const d = y > 0 ? getPixColorXY(x, y - 1) : c;
+          const u = y < h - 1 ? getPixColorXY(x, y + 1) : c;
+          const idx = (y * w + x) * 3;
+          for (let ch = 0; ch < 3; ch++) {
+            const avg = (l[ch] + r[ch] + d[ch] + u[ch]) >> 2;
+            tmp[idx + ch] = (c[ch] * keep + avg * (seep * 2)) >> 8;
+          }
+        }
+      }
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = (y * w + x) * 3;
+          drawPixelXY(x, y, tmp[idx], tmp[idx + 1], tmp[idx + 2]);
+        }
+      }
+    }
+
+    // FastLED-совместимые цветовые функции (HSV -> RGB, палитры, beatsin)
+    function hsvToRgb(h, s, v) {
+      h = ((h % 256) + 256) % 256;
+      s = clamp(s, 0, 255) / 255;
+      v = clamp(v, 0, 255) / 255;
+      const hh = (h / 256) * 6;
+      const i = Math.floor(hh);
+      const f = hh - i;
+      const p = v * (1 - s);
+      const q = v * (1 - f * s);
+      const t = v * (1 - (1 - f) * s);
+      let r, g, b;
+      switch (i % 6) {
+        case 0: r = v; g = t; b = p; break;
+        case 1: r = q; g = v; b = p; break;
+        case 2: r = p; g = v; b = t; break;
+        case 3: r = p; g = q; b = v; break;
+        case 4: r = t; g = p; b = v; break;
+        default: r = v; g = p; b = q; break;
+      }
+      return [(r * 255) | 0, (g * 255) | 0, (b * 255) | 0];
+    }
+
+    function hexToRgb(hex) {
+      return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+    }
+
+    function beatsin(bpm, lo, hi, msNow, phase = 0) {
+      const s = (Math.sin((msNow / 60000) * bpm * Math.PI * 2 + phase) + 1) * 0.5;
+      return Math.round(lo + s * (hi - lo));
+    }
+
+    // Палитры FastLED (16 цветов каждая)
+    const PALETTES = {
+      cloud: [0x1e40af,0x1d4ed8,0x3b82f6,0x60a5fa,0x93c5fd,0xdbeafe,0xffffff,0xf1f5f9,0xbae6fd,0x7dd3fc,0x38bdf8,0x0ea5e9,0x0284c7,0x0369a1,0x1e3a8a,0x172554],
+      lava: [0x000000,0x450a0a,0x7f1d1d,0x991b1b,0xb91c1c,0xdc2626,0xea580c,0xf97316,0xfb923c,0xfacc15,0xfef08a,0xffffff,0xfde047,0xea580c,0x991b1b,0x2a0505],
+      party: [0x5500ab,0x84007c,0xb5004b,0xe5001b,0xe81700,0xb84700,0xab7700,0xabab00,0xab5500,0xdd2200,0xf2000e,0xc2003e,0x8f0071,0x5f00a1,0x2f00d0,0x0007f9],
+      rainbow: [0xff0000,0xd52a00,0xab5500,0xab7f00,0xabab00,0x56d500,0x00ff00,0x00d52a,0x00ab55,0x0056aa,0x0000ff,0x2a00d5,0x5500ab,0x7f0081,0xab0055,0xd5002b],
+      rainbowStripe: [0xff0000,0x000000,0xab5500,0x000000,0xabab00,0x000000,0x00ff00,0x000000,0x00ab55,0x000000,0x0000ff,0x000000,0x5500ab,0x000000,0xab0055,0x000000],
+      zebra: [0xffffff,0x000000,0x000000,0x000000,0xffffff,0x000000,0x000000,0x000000,0xffffff,0x000000,0x000000,0x000000,0xffffff,0x000000,0x000000,0x000000],
+      forest: [0x064e3b,0x065f46,0x047857,0x059669,0x10b981,0x34d399,0x65a30d,0x84cc16,0xa3e635,0x4d7c0f,0x3f6212,0x166534,0x15803d,0x16a34a,0x14532d,0x052e16],
+      ocean: [0x082f49,0x0c4a6e,0x075985,0x0369a1,0x0284c7,0x0ea5e9,0x38bdf8,0x7dd3fc,0x22d3ee,0x06b6d4,0x0891b2,0x0e7490,0x155e75,0x164e63,0x1e3a8a,0x0f172a],
+      pac1: [0x000507,0x000409,0x00030B,0x00030D,0x000210,0x000212,0x000114,0x000117,0x000019,0x00001C,0x000026,0x000031,0x00003B,0x000046,0x14554B,0x28AA50],
+      pac2: [0x000507,0x000409,0x00030B,0x00030D,0x000210,0x000212,0x000114,0x000117,0x000019,0x00001C,0x000026,0x000031,0x00003B,0x000046,0x0C5F52,0x19BE5F],
+      pac3: [0x000208,0x00030E,0x000514,0x00061A,0x000820,0x000927,0x000B2D,0x000C33,0x000E39,0x001040,0x001450,0x001860,0x001C70,0x002080,0x1040BF,0x2060FF]
+    };
+
+    function colorFromPalette(pal, idx, bri = 255) {
+      idx = ((idx % 256) + 256) % 256;
+      const scaled = (idx / 256) * pal.length;
+      const i0 = Math.floor(scaled) % pal.length;
+      const i1 = (i0 + 1) % pal.length;
+      const frac = scaled - Math.floor(scaled);
+      const c0 = hexToRgb(pal[i0]), c1 = hexToRgb(pal[i1]);
+      const k = bri / 255;
+      return [
+        ((c0[0] + (c1[0] - c0[0]) * frac) * k) | 0,
+        ((c0[1] + (c1[1] - c0[1]) * frac) * k) | 0,
+        ((c0[2] + (c1[2] - c0[2]) * frac) * k) | 0
+      ];
+    }
+
+    // 3D Perlin-подобный гладкий шум (эквивалент FastLED inoise8)
+    const PERM = new Uint8Array(512);
+    (() => {
+      const p = [151,160,137,91,90,15,131,13,201,95,96,53,194,233,7,225,140,36,103,30,69,142,8,99,37,240,21,10,23,190,6,148,247,120,234,75,0,26,197,62,94,252,219,203,117,35,11,32,57,177,33,88,237,149,56,87,174,20,125,136,171,168,68,175,74,165,71,134,139,48,27,166,77,146,158,231,83,111,229,122,60,211,133,230,220,105,92,41,55,46,245,40,244,102,143,54,65,25,63,161,1,216,80,73,209,76,132,187,208,89,18,169,200,196,135,130,116,188,159,86,164,100,109,198,173,186,3,64,52,217,226,250,124,123,5,202,38,147,118,126,255,82,85,212,207,206,59,227,47,16,58,17,182,189,28,42,223,183,170,213,119,248,152,2,44,154,163,70,221,153,101,155,167,43,172,9,129,22,39,253,19,98,108,110,79,113,224,232,178,185,112,104,218,246,97,228,251,34,242,193,238,210,144,12,191,179,162,241,81,51,145,235,249,14,239,107,49,192,214,31,181,199,106,157,184,84,204,176,115,121,50,45,127,4,150,254,138,236,205,93,222,114,67,29,24,72,243,141,128,195,78,66,215,61,156,180];
+      for (let i = 0; i < 512; i++) PERM[i] = p[i & 255];
+    })();
+    function fadeN(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+    function lerpN(t, a, b) { return a + t * (b - a); }
+    function gradN(hash, x, y, z) {
+      const h = hash & 15;
+      const u = h < 8 ? x : y;
+      const v = h < 4 ? y : (h === 12 || h === 14 ? x : z);
+      return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+    }
+    function inoise8(x, y, z) {
+      x /= 256; y /= 256; z /= 256;
+      const X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
+      x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
+      const u = fadeN(x), v = fadeN(y), w = fadeN(z);
+      const A = PERM[X] + Y, AA = PERM[A] + Z, AB = PERM[A + 1] + Z;
+      const B = PERM[X + 1] + Y, BA = PERM[B] + Z, BB = PERM[B + 1] + Z;
+      const res = lerpN(w,
+        lerpN(v, lerpN(u, gradN(PERM[AA], x, y, z), gradN(PERM[BA], x - 1, y, z)),
+                 lerpN(u, gradN(PERM[AB], x, y - 1, z), gradN(PERM[BB], x - 1, y - 1, z))),
+        lerpN(v, lerpN(u, gradN(PERM[AA + 1], x, y, z - 1), gradN(PERM[BA + 1], x - 1, y, z - 1)),
+                 lerpN(u, gradN(PERM[AB + 1], x, y - 1, z - 1), gradN(PERM[BB + 1], x - 1, y - 1, z - 1)))
+      );
+      return clamp(((res + 0.72) / 1.44) * 255, 0, 255) | 0;
+    }
+
+    // =========================================================================
+    // 4. ВСЕ 33 ЭФФЕКТА ПРОШИВКИ (АДАПТИВНЫЕ ПОД ЛЮБОЙ РАЗМЕР МАТРИЦЫ)
+    // =========================================================================
+    function getTempColorRgb(t) {
+      if (t <= -20) return [0, 0, 255];
+      if (t <= -10) return [0, 119, 255];
+      if (t <= -4)  return [0, 255, 255];
+      if (t <= 3)   return [176, 176, 176];
+      if (t <= 14)  return [170, 85, 17];
+      if (t <= 24)  return [255, 102, 0];
+      return [255, 0, 0];
+    }
+
+    function getNightColorRgb(idx) {
+      switch (idx) {
+        case 0: return [255, 0, 0];
+        case 1: return [0, 255, 0];
+        case 2: return [0, 0, 255];
+        case 3: return [0, 255, 255];
+        case 4: return [255, 0, 255];
+        case 5: return [255, 255, 0];
+        default: return [255, 255, 255];
+      }
+    }
+
+    function drawDigit3x5(d, X, Y, col) {
+      if (d < 0 || d > 9) return;
+      const font = FW.cfg.clkRound ? FONT_3X5_S : FONT_3X5;
+      for (let x = 0; x < 3; x++) {
+        const b = font[d][x];
+        for (let y = 0; y < 5; y++) {
+          if (b & (1 << y)) drawPixelXY(X + x, Y + y, col[0], col[1], col[2]);
+        }
+      }
+    }
+
+    function drawDigit5x7(d, X, Y, col) {
+      if (d < 0 || d > 9) return;
+      for (let x = 0; x < 5; x++) {
+        const b = FONT_5X7[d][x];
+        for (let y = 0; y < 7; y++) {
+          if (b & (1 << (6 - y))) drawPixelXY(X + x, Y + y, col[0], col[1], col[2]);
+        }
+      }
+    }
+
+    function drawTempAt(cx, y, big) {
+      let th = FW.cfg.wFar ? (Math.round(FW.curTemp * 9 / 5) + 32) : FW.curTemp;
+      th = clamp(th, -99, 99);
+      const t = Math.abs(th), d10 = Math.floor(t / 10), d01 = t % 10;
+      const col = FW.isNightClock ? getNightColorRgb(FW.cfg.nClkCol) : getTempColorRgb(FW.curTemp);
+      const w = (big ? 5 : 3) + (d10 ? (big ? 6 : 4) : 0) + (th !== 0 ? 4 : 0) + 3;
+      let x = cx - Math.floor(w / 2);
+      if (th !== 0) {
+        for (let i = 0; i < 3; i++) drawPixelXY(x + i, y + (big ? 3 : 2), col[0], col[1], col[2]);
+        if (th > 0) {
+          drawPixelXY(x + 1, y + (big ? 2 : 1), col[0], col[1], col[2]);
+          drawPixelXY(x + 1, y + (big ? 4 : 3), col[0], col[1], col[2]);
+        }
+        x += 4;
+      }
+      if (d10) {
+        big ? drawDigit5x7(d10, x, y, col) : drawDigit3x5(d10, x, y, col);
+        x += (big ? 6 : 4);
+      }
+      big ? drawDigit5x7(d01, x, y, col) : drawDigit3x5(d01, x, y, col);
+      x += (big ? 6 : 4);
+      drawPixelXY(x, y + (big ? 5 : 4), col[0], col[1], col[2]);
+      drawPixelXY(x + 1, y + (big ? 5 : 4), col[0], col[1], col[2]);
+      drawPixelXY(x, y + (big ? 4 : 3), col[0], col[1], col[2]);
+      drawPixelXY(x + 1, y + (big ? 4 : 3), col[0], col[1], col[2]);
+    }
+
+    // 0: Часы (точное воспроизведение clockRoutine из скетча для всех размеров)
+    function effClock(msNow) {
+      clearLeds();
+      const now = fwNowDate();
+      let hh = now.getHours(), mm = now.getMinutes();
+      if (FW.cfg.clk12) { hh %= 12; if (hh === 0) hh = 12; }
+      const col = FW.isNightClock ? getNightColorRgb(FW.cfg.nClkCol) : hexToRgb(FW.cfg.clkCol);
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const big = (w >= 24 && h >= 7);
+      const wOk = FW.weatherOk && FW.cfg.wSrc > 0;
+      const twoRow = FW.cfg.clkTemp && wOk && (h >= (big ? 15 : 11));
+      const cy = twoRow ? (Math.floor(h / 2) + 1) : Math.floor((h - (big ? 7 : 5)) / 2);
+
+      if (w >= 15) {
+        const cw = big ? 24 : 15;
+        const x = Math.floor((w - cw) / 2);
+        if (big) {
+          if (Math.floor(hh / 10)) drawDigit5x7(Math.floor(hh / 10), x, cy, col);
+          drawDigit5x7(hh % 10, x + 6, cy, col);
+          if (FW.dotFlag) {
+            drawPixelXY(x + 11, cy + 1, col[0], col[1], col[2]);
+            drawPixelXY(x + 11, cy + 5, col[0], col[1], col[2]);
+          }
+          drawDigit5x7(Math.floor(mm / 10), x + 13, cy, col);
+          drawDigit5x7(mm % 10, x + 19, cy, col);
+        } else {
+          if (Math.floor(hh / 10)) drawDigit3x5(Math.floor(hh / 10), x, cy, col);
+          drawDigit3x5(hh % 10, x + 4, cy, col);
+          if (FW.dotFlag) {
+            drawPixelXY(x + 7, cy + 1, col[0], col[1], col[2]);
+            drawPixelXY(x + 7, cy + 3, col[0], col[1], col[2]);
+          }
+          drawDigit3x5(Math.floor(mm / 10), x + 8, cy, col);
+          drawDigit3x5(mm % 10, x + 12, cy, col);
+        }
+        if (twoRow) drawTempAt(Math.floor(w / 2), cy - (big ? 8 : 6), big);
+      } else if (h >= 11) {
+        const x = Math.floor((w - 7) / 2), y = Math.floor((h - 11) / 2);
+        drawDigit3x5(Math.floor(hh / 10), x, y + 6, col);
+        drawDigit3x5(hh % 10, x + 4, y + 6, col);
+        drawDigit3x5(Math.floor(mm / 10), x, y, col);
+        drawDigit3x5(mm % 10, x + 4, y, col);
+        if (FW.dotFlag) drawPixelXY(x + 3, y + 5, col[0], col[1], col[2]);
+      } else if (w >= 7 && h >= 5) {
+        // Маленькая матрица (например 10x10 или 8x8): часы и минуты по очереди каждые 3 с + точка в (0,0) для минут
+        const x = Math.floor((w - 7) / 2), y = Math.floor((h - 5) / 2);
+        const showMin = (Math.floor(msNow / 3000) & 1) === 1;
+        const v = showMin ? mm : hh;
+        drawDigit3x5(Math.floor(v / 10), x, y, col);
+        drawDigit3x5(v % 10, x + 4, y, col);
+        if (showMin) drawPixelXY(0, 0, col[0], col[1], col[2]);
+      }
+    }
+
+    // 1: Радуга
+    function effRainbow(msNow) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const scale = FW.effP[FW.curEff].scale;
+      const sc = map8(scale, 1, FW.maxDim);
+      const mode = Math.floor(scale / 64);
+      FW.gHue = (FW.gHue + 2) & 255;
+      if (mode === 0) {
+        for (let x = 0; x < w; x++) {
+          const c = hsvToRgb(FW.gHue + x * sc, 255, 255);
+          for (let y = 0; y < h; y++) drawPixelXY(x, y, c[0], c[1], c[2]);
+        }
+      } else if (mode === 1) {
+        for (let y = 0; y < h; y++) {
+          const c = hsvToRgb(FW.gHue + y * sc, 255, 255);
+          for (let x = 0; x < w; x++) drawPixelXY(x, y, c[0], c[1], c[2]);
+        }
+      } else if (mode === 2) {
+        for (let x = 0; x < w; x++) {
+          for (let y = 0; y < h; y++) {
+            const c = hsvToRgb(FW.gHue + (x + y) * sc, 255, 255);
+            drawPixelXY(x, y, c[0], c[1], c[2]);
+          }
+        }
+      } else {
+        const dy = Math.round(Math.cos(msNow * 0.0022) * (180 / Math.max(4, w)));
+        const dx = Math.round(Math.cos(msNow * 0.0031) * (160 / Math.max(4, h)));
+        let lh = (msNow * 0.04) & 255;
+        for (let y = 0; y < h; y++) {
+          lh = (lh + dy) & 255;
+          let ph = lh;
+          for (let x = 0; x < w; x++) {
+            ph = (ph + dx) & 255;
+            const c = hsvToRgb(ph, 255, 255);
+            drawPixelXY(x, y, c[0], c[1], c[2]);
+          }
+        }
+      }
+    }
+
+    // 2: Огонь
+    function effFire() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag || !FW.efState.heat || FW.efState.heat.length !== w * h) {
+        FW.efState.heat = new Uint8Array(w * h);
+        FW.loadingFlag = false;
+      }
+      const heat = FW.efState.heat;
+      const hueOff = map8(FW.effP[FW.curEff].scale, 0, 220);
+      const coolMax = Math.floor(550 / h) + 2;
+      for (let x = 0; x < w; x++) {
+        for (let y = 0; y < h; y++) {
+          const idx = x + y * w;
+          heat[idx] = Math.max(0, heat[idx] - ((Math.random() * coolMax) | 0));
+        }
+        for (let y = h - 1; y >= 1; y--) {
+          const a = heat[x + (y - 1) * w];
+          const b = (y >= 2) ? heat[x + (y - 2) * w] : a;
+          heat[x + y * w] = ((a + b * 2) / 3) | 0;
+        }
+        if (Math.random() < 0.47) {
+          heat[x] = Math.min(255, heat[x] + 160 + ((Math.random() * 96) | 0));
+        }
+        for (let y = 0; y < h; y++) {
+          const v = heat[x + y * w];
+          const c = hsvToRgb(hueOff + ((v * 35) >> 8), 255, v);
+          drawPixelXY(x, y, c[0], c[1], c[2]);
+        }
+      }
+    }
+
+    // 3: Снегопад
+    function effSnow() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag) { clearLeds(); FW.loadingFlag = false; }
+      shiftDown();
+      const d = map8(255 - FW.effP[FW.curEff].scale, 4, 16);
+      for (let x = 0; x < w; x++) {
+        if (isBlackXY(x, h - 2) && Math.floor(Math.random() * d) === 0) {
+          drawPixelXY(x, h - 1, 220, 240, 255);
+        } else {
+          drawPixelXY(x, h - 1, 0, 0, 0);
+        }
+      }
+    }
+
+    // 4: Дождь
+    function effRain() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag || !FW.efState.rain || FW.efState.rain.length !== w * h) {
+        FW.efState.rain = new Uint8Array(w * h);
+        clearLeds();
+        FW.loadingFlag = false;
+      }
+      const buf = FW.efState.rain;
+      fadeAll(200);
+      const freq = map8(FW.effP[FW.curEff].scale, 8, 60);
+      for (let x = 0; x < w; x++) {
+        for (let y = 0; y < h; y++) {
+          const idx = x + y * w;
+          if (buf[idx] >= 40) {
+            if (y > 0) buf[x + (y - 1) * w] = buf[idx];
+            buf[idx] = 0;
+          }
+        }
+        if (((Math.random() * 256) | 0) < freq) {
+          buf[x + (h - 1) * w] = 80 + ((Math.random() * 176) | 0);
+        }
+        for (let y = 0; y < h; y++) {
+          const v = buf[x + y * w];
+          if (v >= 40) drawPixelXY(x, y, 60, 120, v);
+        }
+      }
+      if (Math.random() < 0.004) {
+        let lx = (Math.random() * w) | 0;
+        for (let y = h - 1; y >= 0; y--) {
+          drawPixelXY(lx, y, 200, 200, 255);
+          lx = clamp(lx + ((Math.random() * 3) | 0) - 1, 0, w - 1);
+        }
+      }
+    }
+
+    // 5: Звездопад
+    function effStarfall() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag) { clearLeds(); FW.loadingFlag = false; }
+      const d = map8(255 - FW.effP[FW.curEff].scale, 10, 100);
+      for (let i = 2; i < h; i++) {
+        if (isBlackXY(0, i) && Math.floor(Math.random() * d) === 0) {
+          const c = hsvToRgb((Math.random() * 200) | 0, 150, 255);
+          drawPixelXY(0, i, c[0], c[1], c[2]);
+        }
+      }
+      for (let i = 0; i < w - 2; i++) {
+        if (isBlackXY(i, h - 1) && Math.floor(Math.random() * d) === 0) {
+          const c = hsvToRgb((Math.random() * 200) | 0, 150, 255);
+          drawPixelXY(i, h - 1, c[0], c[1], c[2]);
+        }
+      }
+      shiftDiag();
+      for (let i = 0; i < h; i++) {
+        const [r, g, b] = getPixColorXY(0, i);
+        drawPixelXY(0, i, (r * 175) >> 8, (g * 175) >> 8, (b * 175) >> 8);
+      }
+      for (let i = 0; i < w; i++) {
+        const [r, g, b] = getPixColorXY(i, h - 1);
+        drawPixelXY(i, h - 1, (r * 175) >> 8, (g * 175) >> 8, (b * 175) >> 8);
+      }
+    }
+
+    // 6: Звёзды
+    function effStars() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag) { clearLeds(); FW.loadingFlag = false; }
+      fader(8);
+      if (Math.random() < 0.25 && w > 2 && h > 2) {
+        const x = 1 + ((Math.random() * (w - 2)) | 0);
+        const y = 1 + ((Math.random() * (h - 2)) | 0);
+        const sc = FW.effP[FW.curEff].scale;
+        const hue = sc < 5 ? ((Math.random() * 256) | 0) : sc;
+        const c = hsvToRgb(hue, Math.random() < 0.125 ? 30 : 255, 255);
+        const r = hsvToRgb(hue, 255, 160);
+        drawPixelXY(x, y, c[0], c[1], c[2]);
+        drawPixelXY(x + 1, y, r[0], r[1], r[2]);
+        drawPixelXY(x - 1, y, r[0], r[1], r[2]);
+        drawPixelXY(x, y + 1, r[0], r[1], r[2]);
+        drawPixelXY(x, y - 1, r[0], r[1], r[2]);
+      }
+    }
+
+    // 7: Штора
+    function effStars2() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const nx = Math.max(1, Math.floor(w / 4)), ny = Math.max(1, Math.floor(h / 4));
+      const n = nx * ny;
+      if (FW.loadingFlag || !FW.efState.s2b || FW.efState.s2b.length !== n) {
+        FW.efState.s2b = new Uint8Array(n).fill(30);
+        FW.efState.s2d = new Int8Array(n);
+        FW.loadingFlag = false;
+      }
+      if (Math.random() < 0.25) {
+        const k = (Math.random() * n) | 0;
+        if (FW.efState.s2d[k] === 0) FW.efState.s2d[k] = 1;
+      }
+      const sc = FW.effP[FW.curEff].scale;
+      const colHue = sc < 5 ? (FW.gHue = (FW.gHue + 1) & 255) : sc;
+      const bg = hsvToRgb(colHue, 255, 18);
+      for (let i = 0; i < FW.NUM_LEDS; i++) {
+        FW.leds[i * 3] = bg[0]; FW.leds[i * 3 + 1] = bg[1]; FW.leds[i * 3 + 2] = bg[2];
+      }
+      for (let x = 0; x < nx; x++) {
+        for (let y = 0; y < ny; y++) {
+          const k = x + y * nx;
+          let b = FW.efState.s2b[k] + FW.efState.s2d[k] * 10;
+          if (b >= 255) { b = 255; FW.efState.s2d[k] = -1; }
+          else if (b <= 30) { b = 30; FW.efState.s2d[k] = 0; }
+          FW.efState.s2b[k] = b;
+          const c = hsvToRgb(colHue, 255, b);
+          drawPixelXY(x * 4 + 1, y * 4 + (x % 2) + 1, c[0], c[1], c[2]);
+        }
+      }
+    }
+
+    // 8: Светлячки
+    function effLighters() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const N = 40;
+      if (FW.loadingFlag || !FW.efState.lg) {
+        FW.efState.lg = Array.from({ length: N }, () => ({
+          x: (Math.random() * w) | 0,
+          y: (Math.random() * h) | 0,
+          vx: ((Math.random() * 3) | 0) - 1,
+          vy: ((Math.random() * 3) | 0) - 1,
+          hue: (Math.random() * 256) | 0
+        }));
+        FW.loadingFlag = false;
+      }
+      clearLeds();
+      const cnt = map8(FW.effP[FW.curEff].scale, 5, N);
+      for (let i = 0; i < cnt; i++) {
+        const l = FW.efState.lg[i];
+        if (Math.random() < 0.05) {
+          l.vx = ((Math.random() * 3) | 0) - 1;
+          l.vy = ((Math.random() * 3) | 0) - 1;
+        }
+        l.x = (l.x + l.vx + w) % w;
+        let ny = l.y + l.vy;
+        if (ny < 0 || ny >= h) { l.vy = -l.vy; ny = clamp(ny, 0, h - 1); }
+        l.y = ny;
+        const c = hsvToRgb(l.hue, 255, 255);
+        drawPixelXY(l.x, l.y, c[0], c[1], c[2]);
+      }
+    }
+
+    // 9: Конфетти
+    function effConfetti() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag) { clearLeds(); FW.loadingFlag = false; }
+      const cnt = map8(FW.effP[FW.curEff].scale, 1, 16);
+      for (let i = 0; i < cnt; i++) {
+        const x = (Math.random() * w) | 0, y = (Math.random() * h) | 0;
+        if (isBlackXY(x, y)) {
+          const c = hsvToRgb((Math.random() * 256) | 0, 255, 255);
+          drawPixelXY(x, y, c[0], c[1], c[2]);
+        }
+      }
+      fader(35);
+    }
+
+    // 10: Фейерверк
+    function effFireworks() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const N = 6;
+      if (FW.loadingFlag || !FW.efState.fw) {
+        FW.efState.fw = Array.from({ length: N }, () => ({ x: 0, y: 0, r: 0, maxR: 0, hue: 0 }));
+        clearLeds();
+        FW.loadingFlag = false;
+      }
+      fadeAll(map8(FW.effP[FW.curEff].scale, 20, 120));
+      for (const p of FW.efState.fw) {
+        if (p.maxR === 0 || p.r > p.maxR) {
+          if (Math.random() < 0.125) {
+            p.x = 1 + ((Math.random() * Math.max(1, w - 2)) | 0);
+            p.y = 1 + ((Math.random() * Math.max(1, h - 2)) | 0);
+            p.r = 0;
+            p.maxR = 2 + ((Math.random() * Math.max(1, Math.floor(FW.maxDim / 2))) | 0);
+            p.hue = (Math.random() * 256) | 0;
+          }
+          continue;
+        }
+        const r = p.r++;
+        const bri = Math.max(40, 255 - Math.floor((r * 200) / (p.maxR + 1)));
+        const c = colorFromPalette(PALETTES.rainbow, p.hue, bri);
+        drawPixelXY(p.x, p.y + r, c[0], c[1], c[2]);
+        drawPixelXY(p.x, p.y - r, c[0], c[1], c[2]);
+        drawPixelXY(p.x + r, p.y, c[0], c[1], c[2]);
+        drawPixelXY(p.x - r, p.y, c[0], c[1], c[2]);
+        if (r > 1) {
+          drawPixelXY(p.x + r - 1, p.y + r - 1, c[0], c[1], c[2]);
+          drawPixelXY(p.x - r + 1, p.y + r - 1, c[0], c[1], c[2]);
+          drawPixelXY(p.x + r - 1, p.y - r + 1, c[0], c[1], c[2]);
+          drawPixelXY(p.x - r + 1, p.y - r + 1, c[0], c[1], c[2]);
+        }
+      }
+    }
+
+    // 11: Северное сияние (Pacifica)
+    function pacLayer(pal, ciStart, ws, bri, ioffStart) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      let ci = ciStart, ioff = ioffStart;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          ioff += 0.14;
+          ci += (Math.sin(ioff) * 0.5 + 0.5) * ws + ws * 0.5;
+          const idx = ((Math.sin(ci) * 0.5 + 0.5) * 240) | 0;
+          const c = colorFromPalette(pal, idx, bri);
+          addPixelXY(x, y, c[0], c[1], c[2]);
+        }
+      }
+    }
+    function effPacifica(msNow) {
+      for (let i = 0; i < FW.NUM_LEDS; i++) {
+        FW.leds[i * 3] = 2; FW.leds[i * 3 + 1] = 6; FW.leds[i * 3 + 2] = 10;
+      }
+      const t = msNow * 0.0012;
+      pacLayer(PALETTES.pac1, t * 0.8, 0.28, beatsin(10, 70, 145, msNow), -t * 0.5);
+      pacLayer(PALETTES.pac2, -t * 0.65, 0.22, beatsin(17, 45, 95, msNow), t * 0.7);
+      pacLayer(PALETTES.pac3, -t * 0.4, 0.16, beatsin(9, 18, 52, msNow), -t * 0.9);
+      pacLayer(PALETTES.pac3, t * 0.35, 0.12, beatsin(8, 12, 36, msNow), t * 1.1);
+    }
+
+    // 12: Пейнтбол
+    function effPaintball(msNow) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag) { clearLeds(); FW.loadingFlag = false; }
+      blur2d(75);
+      const i = beatsin(45, 0, w - 1, msNow), j = beatsin(55, 0, h - 1, msNow);
+      const k = beatsin(37, 0, w - 1, msNow, 1.3), m = beatsin(61, 0, h - 1, msNow, 2.1);
+      const c1 = hsvToRgb((msNow / 29) & 255, 200, 255);
+      const c2 = hsvToRgb((msNow / 41) & 255, 200, 255);
+      const c3 = hsvToRgb((msNow / 73) & 255, 200, 255);
+      const c4 = hsvToRgb((msNow / 97) & 255, 200, 255);
+      addPixelXY(i, j, c1[0], c1[1], c1[2]);
+      addPixelXY(k, j, c2[0], c2[1], c2[2]);
+      addPixelXY(k, m, c3[0], c3[1], c3[2]);
+      addPixelXY(i, m, c4[0], c4[1], c4[2]);
+    }
+
+    // 13: Водоворот
+    function effSwirl(msNow) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag) { clearLeds(); FW.loadingFlag = false; }
+      blur2d(75);
+      const i = beatsin(27, 0, w - 1, msNow), j = beatsin(41, 0, h - 1, msNow);
+      const ni = w - 1 - i, nj = h - 1 - j;
+      const c1 = hsvToRgb((msNow / 11) & 255, 200, 255);
+      const c2 = hsvToRgb((msNow / 13) & 255, 200, 255);
+      const c3 = hsvToRgb((msNow / 17) & 255, 200, 255);
+      const c4 = hsvToRgb((msNow / 29) & 255, 200, 255);
+      addPixelXY(i, j, c1[0], c1[1], c1[2]);
+      addPixelXY(ni, nj, c2[0], c2[1], c2[2]);
+      addPixelXY(i, nj, c3[0], c3[1], c3[2]);
+      addPixelXY(ni, j, c4[0], c4[1], c4[2]);
+    }
+
+    // 14: Червячки
+    function effWorms() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag || !FW.efState.worms) {
+        clearLeds();
+        FW.efState.worms = Array.from({ length: 6 }, () => ({
+          x: w * 5, y: h * 5,
+          vx: (Math.random() < 0.5 ? 1 : -1) * (4 + ((Math.random() * 10) | 0)),
+          vy: (Math.random() < 0.5 ? 1 : -1) * (4 + ((Math.random() * 10) | 0)),
+          hue: (Math.random() * 256) | 0
+        }));
+        FW.loadingFlag = false;
+      }
+      fader(35);
+      const cnt = map8(FW.effP[FW.curEff].scale, 2, 6);
+      for (let i = 0; i < cnt; i++) {
+        const b = FW.efState.worms[i];
+        b.x += b.vx; b.y += b.vy;
+        if (b.x < 0) { b.x = 0; b.vx = -b.vx; }
+        if (b.x > (w - 1) * 10) { b.x = (w - 1) * 10; b.vx = -b.vx; }
+        if (b.y < 0) { b.y = 0; b.vy = -b.vy; }
+        if (b.y > (h - 1) * 10) { b.y = (h - 1) * 10; b.vy = -b.vy; }
+        const c = hsvToRgb(b.hue, 255, 255);
+        blendPixelXY(Math.floor(b.x / 10), Math.floor(b.y / 10), c[0], c[1], c[2], 140);
+      }
+    }
+
+    // 15: Кубик
+    function effCube() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const sz = map8(FW.effP[FW.curEff].scale, 2, Math.max(2, Math.floor(FW.minDim / 3)));
+      if (FW.loadingFlag || !FW.efState.cube) {
+        FW.efState.cube = { x: w * 5, y: h * 5, vx: 12, vy: 9, col: hsvToRgb((Math.random() * 256) | 0, 255, 255) };
+        FW.loadingFlag = false;
+      }
+      const b = FW.efState.cube;
+      b.x += b.vx; b.y += b.vy;
+      const maxX = Math.max(0, (w - sz) * 10), maxY = Math.max(0, (h - sz) * 10);
+      if (b.x < 0) { b.x = 0; b.vx = -b.vx; b.col = hsvToRgb((Math.random() * 256) | 0, 255, 255); }
+      if (b.x > maxX) { b.x = maxX; b.vx = -b.vx; b.col = hsvToRgb((Math.random() * 256) | 0, 255, 255); }
+      if (b.y < 0) { b.y = 0; b.vy = -b.vy; b.col = hsvToRgb((Math.random() * 256) | 0, 255, 255); }
+      if (b.y > maxY) { b.y = maxY; b.vy = -b.vy; b.col = hsvToRgb((Math.random() * 256) | 0, 255, 255); }
+      clearLeds();
+      const px = Math.floor(b.x / 10), py = Math.floor(b.y / 10);
+      for (let i = 0; i < sz; i++) {
+        for (let j = 0; j < sz; j++) drawPixelXY(px + i, py + j, b.col[0], b.col[1], b.col[2]);
+      }
+    }
+
+    // 16: Синусы
+    function effSinus(msNow) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      clearLeds();
+      FW.gHue = (FW.gHue + 1) & 255;
+      const spd = map8(FW.effP[FW.curEff].scale, 12, 60);
+      for (let x = 0; x < w; x++) {
+        const y = beatsin(spd + x, 0, h - 1, msNow);
+        const c = colorFromPalette(PALETTES.rainbow, x * 7 + FW.gHue, 255);
+        drawPixelXY(x, y, c[0], c[1], c[2]);
+      }
+    }
+
+    // 17: Вышиванка (Munch)
+    function effMunch() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const md = FW.maxDim > 32 ? 32 : 16;
+      if (FW.loadingFlag || !FW.efState.munch) {
+        FW.efState.munch = { cnt: 0, d: 1, flip: 0, gen: 0 };
+        clearLeds();
+        FW.loadingFlag = false;
+      }
+      const m = FW.efState.munch;
+      for (let x = 0; x < w; x++) {
+        for (let y = 0; y < h; y++) {
+          if (((x % md) ^ (y % md) ^ m.flip) < m.cnt) {
+            const c = colorFromPalette(PALETTES.rainbow, ((x ^ y) << 4) + m.gen, 255);
+            drawPixelXY(x, y, c[0], c[1], c[2]);
+          } else {
+            drawPixelXY(x, y, 0, 0, 0);
+          }
+        }
+      }
+      m.cnt += m.d;
+      if (m.cnt <= 0 || m.cnt >= md) {
+        m.d = -m.d;
+        if (m.cnt <= 0) m.flip = m.flip ? 0 : md - 1;
+      }
+      m.gen = (m.gen + 1) & 255;
+    }
+
+    // 18: Кубик Рубика
+    function effRubik() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag || !FW.efState.rubik) {
+        const bs = clamp(map8(FW.effP[FW.curEff].scale, 3, 6), 3, Math.max(3, Math.floor(FW.minDim / 2)));
+        const nx = Math.max(1, Math.floor(w / bs)), ny = Math.max(1, Math.floor(h / bs));
+        const ox = Math.floor((w - nx * bs) / 2), oy = Math.floor((h - ny * bs) / 2);
+        FW.efState.rubik = { bs, nx, ny, ox, oy, vh: 0, rl: 0, lane: 0, step: 0 };
+        clearLeds();
+        for (let y = 0; y < ny; y++) {
+          for (let x = 0; x < nx; x++) {
+            const c = hsvToRgb((Math.random() * 256) | 0, 255, 255);
+            for (let i = 0; i < bs; i++) {
+              for (let j = 0; j < bs; j++) drawPixelXY(ox + x * bs + i, oy + y * bs + j, c[0], c[1], c[2]);
+            }
+          }
+        }
+        FW.loadingFlag = false;
+      }
+      const r = FW.efState.rubik;
+      if (r.step === 0) {
+        r.vh = r.vh ? 0 : 1;
+        r.rl = Math.random() < 0.5 ? 0 : 1;
+        r.lane = (Math.random() * (r.vh ? r.ny : r.nx)) | 0;
+        r.step = r.bs;
+      }
+      if (!r.vh) {
+        const px = r.ox + r.lane * r.bs;
+        if (r.rl === 0) {
+          const tmp = getPixColorXY(px, r.oy + r.ny * r.bs - 1);
+          for (let y = r.oy + r.ny * r.bs - 1; y > r.oy; y--) {
+            const c = getPixColorXY(px, y - 1);
+            for (let x = 0; x < r.bs; x++) drawPixelXY(px + x, y, c[0], c[1], c[2]);
+          }
+          for (let x = 0; x < r.bs; x++) drawPixelXY(px + x, r.oy, tmp[0], tmp[1], tmp[2]);
+        } else {
+          const tmp = getPixColorXY(px, r.oy);
+          for (let y = r.oy; y < r.oy + r.ny * r.bs - 1; y++) {
+            const c = getPixColorXY(px, y + 1);
+            for (let x = 0; x < r.bs; x++) drawPixelXY(px + x, y, c[0], c[1], c[2]);
+          }
+          for (let x = 0; x < r.bs; x++) drawPixelXY(px + x, r.oy + r.ny * r.bs - 1, tmp[0], tmp[1], tmp[2]);
+        }
+      } else {
+        const py = r.oy + r.lane * r.bs;
+        if (r.rl === 0) {
+          const tmp = getPixColorXY(r.ox, py);
+          for (let x = r.ox; x < r.ox + r.nx * r.bs - 1; x++) {
+            const c = getPixColorXY(x + 1, py);
+            for (let y = 0; y < r.bs; y++) drawPixelXY(x, py + y, c[0], c[1], c[2]);
+          }
+          for (let y = 0; y < r.bs; y++) drawPixelXY(r.ox + r.nx * r.bs - 1, py + y, tmp[0], tmp[1], tmp[2]);
+        } else {
+          const tmp = getPixColorXY(r.ox + r.nx * r.bs - 1, py);
+          for (let x = r.ox + r.nx * r.bs - 1; x > r.ox; x--) {
+            const c = getPixColorXY(x - 1, py);
+            for (let y = 0; y < r.bs; y++) drawPixelXY(x, py + y, c[0], c[1], c[2]);
+          }
+          for (let y = 0; y < r.bs; y++) drawPixelXY(r.ox, py + y, tmp[0], tmp[1], tmp[2]);
+        }
+      }
+      r.step--;
+    }
+
+    // 19: Тени
+    function effShadows(msNow) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const t = msNow * 0.0018;
+      const hi = (Math.sin(t * 0.7) * 0.5 + 0.5) * 6 + 0.5;
+      const bi = (Math.sin(t * 1.1) * 0.5 + 0.5) * 0.25 + 0.15;
+      const sat = beatsin(6, 215, 250, msNow);
+      const bd = beatsin(11, 96, 224, msNow);
+      let hVal = t * 18, bt = t * 2.2;
+      for (let i = 0; i < FW.NUM_LEDS; i++) {
+        hVal += hi * 0.4;
+        bt += bi;
+        const s = (Math.sin(bt) + 1) * 0.5;
+        const bri = ((s * s) * bd + (255 - bd)) | 0;
+        const pn = FW.NUM_LEDS - 1 - i;
+        const c = hsvToRgb(hVal, sat, bri);
+        blendPixelXY(pn % w, Math.floor(pn / w), c[0], c[1], c[2], 64);
+      }
+    }
+
+    // 20: Мерцание
+    function effFlicker(msNow) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const t = msNow * 0.18;
+      const sc = map8(FW.effP[FW.curEff].scale, 25, 85);
+      for (let x = 0; x < w; x++) {
+        for (let y = 0; y < h; y++) {
+          const hue = inoise8(x * sc + t * 0.4, y * sc + t * 0.2, t * 0.35);
+          const bri = inoise8(x * sc * 1.5 - t * 0.2, y * sc * 1.5 + t * 0.5, t * 0.9);
+          const c = hsvToRgb(hue, 240, bri > 80 ? bri : (bri >> 1));
+          drawPixelXY(x, y, c[0], c[1], c[2]);
+        }
+      }
+    }
+
+    // 21/22: Поток и Полосы
+    function effStreamOrStripes(stripes, msNow) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (FW.loadingFlag) { clearLeds(); FW.loadingFlag = false; }
+      shiftDown();
+      for (let x = 0; x < w; x++) drawPixelXY(x, h - 1, 0, 0, 0);
+      const bpm = map8(FW.effP[FW.curEff].scale, 10, 140);
+      const palList = [PALETTES.party, PALETTES.ocean, PALETTES.lava, PALETTES.forest, PALETTES.rainbow];
+      const pal = palList[Math.floor(msNow / 8000) % palList.length];
+      for (let x = 0; x < w; x++) {
+        if (!stripes) {
+          const px = beatsin(bpm + x * 2, 0, w - 1, msNow);
+          const c = colorFromPalette(pal, x * Math.max(4, Math.floor(255 / w)), 255);
+          drawPixelXY(px, h - 1, c[0], c[1], c[2]);
+        } else {
+          const ci = beatsin(bpm + x * 2, 0, 242, msNow);
+          const c = colorFromPalette(pal, ci, 255);
+          drawPixelXY(x, h - 1, c[0], c[1], c[2]);
+        }
+      }
+    }
+
+    // 23..31: Все 9 шумовых эффектов с оригинальными палитрами
+    function effNoise(kind) {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      if (!FW.efState.ns) FW.efState.ns = { x: 100, y: 200, z: 0 };
+      const ns = FW.efState.ns;
+      const sc = map8(FW.effP[FW.curEff].scale, 18, 95);
+      const cx = ns.x, cy = ns.y, cz = ns.z;
+      ns.z += 16; ns.x += 2; ns.y -= 1;
+      FW.gHue = (FW.gHue + 1) & 255;
+
+      if (kind === 0) {
+        for (let i = 0; i < w; i++) {
+          for (let j = 0; j < h; j++) {
+            const c = hsvToRgb(inoise8(cx + sc * j, cy + sc * i, cz), 255, inoise8(cx + sc * i, cy + sc * j, cz));
+            drawPixelXY(i, j, c[0], c[1], c[2]);
+          }
+        }
+        return;
+      }
+      const palMap = [null, PALETTES.cloud, PALETTES.lava, PALETTES.party, PALETTES.rainbow, PALETTES.rainbowStripe, PALETTES.zebra, PALETTES.forest, PALETTES.ocean];
+      const loopSet = new Set([3, 4, 5, 6]);
+      const pal = palMap[kind] || PALETTES.party;
+      const loop = loopSet.has(kind);
+      for (let i = 0; i < w; i++) {
+        for (let j = 0; j < h; j++) {
+          const idx = (inoise8(cx + sc * j, cy + sc * i, cz) + (loop ? FW.gHue : 0)) & 255;
+          const bri = inoise8(cx + sc * i, cy + sc * j, cz);
+          const adjBri = bri > 127 ? 255 : Math.floor((bri * 2) * (bri * 2) / 255);
+          const c = colorFromPalette(pal, idx, adjBri);
+          drawPixelXY(i, j, c[0], c[1], c[2]);
+        }
+      }
+    }
+
+    // 32: Погода (иконка + температура; на матрицах < 16x16 чередует каждые 3 сек, как в скетче)
+    function effWeather(msNow) {
+      clearLeds();
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const wOk = FW.weatherOk && FW.cfg.wSrc > 0;
+      const small = w < 16 || h < 16;
+      if (small && wOk && ((Math.floor(msNow / 3000) & 1) === 1)) {
+        drawTempAt(Math.floor(w / 2), Math.floor((h - 5) / 2), false);
+        return;
+      }
+      const artKey = FW.weatherDesc.includes('дождь') ? 'rain' : (FW.weatherDesc.includes('ясно') ? 'sunny' : 'cloudy');
+      const art = WEATHER_ART[artKey];
+      const ox = Math.floor((w - 16) / 2), oy = Math.floor((h - 16) / 2);
+      for (let row = 0; row < 16; row++) {
+        const line = art[row];
+        const py = oy + (15 - row); // строка 0 — верх иконки (y=15)
+        for (let col = 0; col < 16; col++) {
+          const ch = line[col];
+          const rgb = WEATHER_COLORS[ch];
+          if (rgb) drawPixelXY(ox + col, py, rgb[0], rgb[1], rgb[2]);
+        }
+      }
+      if (wOk && !small) drawTempAt(Math.floor(w / 2), 0, false);
+    }
+
+    function runEffect(id, msNow) {
+      switch (id) {
+        case 0:  effClock(msNow); break;
+        case 1:  effRainbow(msNow); break;
+        case 2:  effFire(); break;
+        case 3:  effSnow(); break;
+        case 4:  effRain(); break;
+        case 5:  effStarfall(); break;
+        case 6:  effStars(); break;
+        case 7:  effStars2(); break;
+        case 8:  effLighters(); break;
+        case 9:  effConfetti(); break;
+        case 10: effFireworks(); break;
+        case 11: effPacifica(msNow); break;
+        case 12: effPaintball(msNow); break;
+        case 13: effSwirl(msNow); break;
+        case 14: effWorms(); break;
+        case 15: effCube(); break;
+        case 16: effSinus(msNow); break;
+        case 17: effMunch(); break;
+        case 18: effRubik(); break;
+        case 19: effShadows(msNow); break;
+        case 20: effFlicker(msNow); break;
+        case 21: effStreamOrStripes(false, msNow); break;
+        case 22: effStreamOrStripes(true, msNow); break;
+        case 23: effNoise(0); break;
+        case 24: effNoise(1); break;
+        case 25: effNoise(2); break;
+        case 26: effNoise(3); break;
+        case 27: effNoise(4); break;
+        case 28: effNoise(5); break;
+        case 29: effNoise(6); break;
+        case 30: effNoise(7); break;
+        case 31: effNoise(8); break;
+        case 32: effWeather(msNow); break;
+      }
+    }
+
+    // =========================================================================
+    // 5. ДВИЖОК БЕГУЩЕЙ СТРОКИ (ТЕГИ, ОБРАТНЫЙ ОТСЧЁТ, РАСПИСАНИЯ, ЦЕПОЧКИ)
+    // =========================================================================
+    function declRu(n, f1, f2, f5) {
+      const n100 = n % 100, n10 = n % 10;
+      if (n100 >= 11 && n100 <= 19) return `${n} ${f5}`;
+      if (n10 === 1) return `${n} ${f1}`;
+      if (n10 >= 2 && n10 <= 4) return `${n} ${f2}`;
+      return `${n} ${f5}`;
+    }
+
+    function checkSlotSchedule(s, now) {
+      if (!s.schOn) return true;
+      if (s.schYr) {
+        const cur = (now.getMonth() + 1) * 100 + now.getDate();
+        const fm = s.fM * 100 + s.fD;
+        const to = s.tM * 100 + s.tD;
+        return fm <= to ? (cur >= fm && cur <= to) : (cur >= fm || cur <= to);
+      } else {
+        const cur = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+        const fm = s.fY * 10000 + s.fM * 100 + s.fD;
+        const to = s.tY * 10000 + s.tM * 100 + s.tD;
+        return cur >= fm && cur <= to;
+      }
+    }
+
+    function checkSlotTime(s, now) {
+      if (!s.tmOn) return true;
+      const cur = now.getHours() * 60 + now.getMinutes();
+      const fm = s.tmFH * 60 + s.tmFM;
+      const to = s.tmTH * 60 + s.tmTM;
+      return fm <= to ? (cur >= fm && cur <= to) : (cur >= fm || cur <= to);
+    }
+
+    function buildCountdown(s) {
+      const now = fwNowDate();
+      let year = s.cntYr ? now.getFullYear() : s.cY;
+      let target = new Date(year, (s.cM || 1) - 1, s.cD || 1, s.cH || 0, s.cMn || 0, 0);
+      let guard = 0;
+      while (s.cntYr && target.getTime() <= now.getTime() && guard < 200) {
+        year++;
+        target = new Date(year, (s.cM || 1) - 1, s.cD || 1, s.cH || 0, s.cMn || 0, 0);
+        guard++;
+      }
+      if (target.getTime() <= now.getTime()) return '0 минут';
+      let diff = Math.floor((target.getTime() - now.getTime()) / 1000);
+      let d = Math.floor(diff / 86400); diff %= 86400;
+      let h = Math.floor(diff / 3600); diff %= 3600;
+      let m = Math.floor(diff / 60); const sec = diff % 60;
+      if (d > 7) {
+        if (h > 0 || m > 0 || sec > 0) d++;
+        return declRu(d, 'день', 'дня', 'дней');
+      }
+      if (d >= 1) {
+        if (m >= 30 && h < 23) h++;
+        return declRu(d, 'день', 'дня', 'дней') + (h ? ' ' + declRu(h, 'час', 'часа', 'часов') : '');
+      }
+      if (h > 0) {
+        if (sec > 0) { m++; if (m === 60) { m = 0; h++; } }
+        return declRu(h, 'час', 'часа', 'часов') + (m ? ' ' + declRu(m, 'минута', 'минуты', 'минут') : '');
+      }
+      if (m > 0) return declRu(m, 'минута', 'минуты', 'минут');
+      return declRu(sec, 'секунда', 'секунды', 'секунд');
+    }
+
+    function expandSimpleTags(raw, slot) {
+      const now = fwNowDate();
+      let str = String(raw || '');
+      str = str.replaceAll('{T}', `${p2(now.getHours())}:${p2(now.getMinutes())}`);
+      str = str.replaceAll('{D}', `${p2(now.getDate())}.${p2(now.getMonth() + 1)}.${now.getFullYear()}`);
+      if (FW.weatherOk && FW.cfg.wSrc > 0) {
+        str = str.replaceAll('{W}', FW.weatherDesc);
+        const th = FW.cfg.wFar ? Math.round(FW.curTemp * 9 / 5) + 32 : FW.curTemp;
+        const ts = (th > 0 ? '+' : '') + th + '°' + (FW.cfg.wFar ? 'F' : 'C');
+        str = str.replaceAll('{C}', ts);
+      } else {
+        str = str.replaceAll('{W}', '').replaceAll('{C}', '');
+      }
+      if (slot && slot.cntOn) {
+        const cd = buildCountdown(slot);
+        if (str.includes('{R}')) str = str.replaceAll('{R}', cd);
+        else if (cd) str += ' ' + cd;
+      } else {
+        str = str.replaceAll('{R}', '');
+      }
+      return str;
+    }
+
+    function beginText(raw, sl) {
+      FW.activeText = expandSimpleTags(raw, sl);
+      if (!FW.activeText.length) { FW.lastTextEndMs = performance.now(); return; }
+      FW.activeTextCol = sl.col ?? 0xFFFFFF;
+      FW.activeTextRainbow = Boolean(sl.rnb);
+      FW.activeTextBgEff = sl.bgEff ?? -1;
+      FW.savedEffBeforeText = -1;
+      if (FW.activeTextBgEff >= 0 && FW.activeTextBgEff < EFF_COUNT && FW.activeTextBgEff !== FW.curEff) {
+        FW.savedEffBeforeText = FW.curEff;
+        FW.efState = {};
+        FW.curEff = FW.activeTextBgEff;
+        FW.loadingFlag = true;
+        clearLeds();
+      }
+      FW.textOffset = FW.cfg.width;
+      FW.lastTextStepMs = performance.now();
+      FW.textActive = true;
+      setSimLog(`Бегущая строка: «${FW.activeText}»`);
+    }
+
+    function stopRunningText() {
+      FW.textActive = false;
+      FW.textOverlayBuf = null;
+      if (FW.savedEffBeforeText >= 0 && FW.savedEffBeforeText < EFF_COUNT) {
+        FW.efState = {};
+        FW.curEff = FW.savedEffBeforeText;
+        FW.savedEffBeforeText = -1;
+        FW.loadingFlag = true;
+        clearLeds();
+      } else if (FW.activeTextBgEff === -2) {
+        FW.efState = {};
+        FW.loadingFlag = true;
+      }
+      FW.lastTextEndMs = performance.now();
+    }
+
+    function showTextSlot(i, viaChain) {
+      FW.lastTextIdx = i;
+      if (!viaChain) FW.chainVisited = 0;
+      FW.chainVisited |= (1 << i);
+      if (FW.cfg.txtRnd) FW.textShownMask |= (1 << i);
+      FW.slotLastShown[i] = Math.floor(fwNowDate().getTime() / 1000);
+      const n = FW.texts[i].nxt;
+      if (n >= 1 && n <= TEXT_SLOTS && !(FW.chainVisited & (1 << (n - 1)))) {
+        FW.chainNext = n - 1;
+        FW.chainSec = FW.texts[i].nxtSec;
+      } else {
+        FW.chainNext = -1;
+      }
+      beginText(FW.texts[i].txt, FW.texts[i]);
+    }
+
+    function startNextRunningText(msNow) {
+      if (FW.previewPending) {
+        FW.previewPending = false;
+        beginText(FW.previewTxt, FW.previewSlot);
+        FW.previewTxt = '';
+        return;
+      }
+      if (FW.immediateText.length > 0) {
+        const raw = FW.immediateText;
+        FW.immediateText = '';
+        beginText(raw, { col: 0xFFFFFF, rnb: false, bgEff: -1, cntOn: false });
+        return;
+      }
+      if (!FW.cfg.txtEn || FW.curEff === EFF_CLOCK || FW.isNightClock) return;
+
+      const now = fwNowDate();
+      const nowEpoch = Math.floor(now.getTime() / 1000);
+      const slotBase = i => {
+        const s = FW.texts[i];
+        if (!s.txt) return false;
+        if (s.schOn && !checkSlotSchedule(s, now)) return false;
+        if (s.tmOn && !checkSlotTime(s, now)) return false;
+        return true;
+      };
+      const slotOk = i => FW.texts[i].en && !FW.texts[i].chOnly && slotBase(i);
+
+      // 1) Гарантированный показ в окне времени
+      if (msNow - FW.lastGuarCheckMs >= 1000) {
+        FW.lastGuarCheckMs = msNow;
+        const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+        for (let i = 0; i < TEXT_SLOTS; i++) {
+          const s = FW.texts[i];
+          if (!s.guar || !s.tmOn || !s.en || !slotBase(i)) continue;
+          const startSec = s.tmFH * 3600 + s.tmFM * 60;
+          const elapsed = (nowSec + 86400 - startSec) % 86400;
+          if (FW.slotLastShown[i] < nowEpoch - elapsed) { showTextSlot(i, false); return; }
+        }
+      }
+
+      // 2) Цепочка строк
+      if (FW.chainNext >= 0) {
+        const wait = (FW.chainSec ? FW.chainSec : FW.cfg.txtInt) * 1000;
+        const since = msNow - FW.lastTextEndMs;
+        if (since >= wait + 900000) FW.chainNext = -1;
+        else if (since >= wait) {
+          const i = FW.chainNext; FW.chainNext = -1;
+          if (i < TEXT_SLOTS && slotBase(i) && (FW.texts[i].en || FW.texts[i].chOnly)) {
+            showTextSlot(i, true);
+            return;
+          }
+        } else return;
+      }
+
+      if (msNow - FW.lastTextEndMs < FW.cfg.txtInt * 1000) return;
+
+      if (FW.cfg.txtRnd) {
+        const cand = []; let nElig = 0;
+        for (let i = 0; i < TEXT_SLOTS; i++) {
+          if (!slotOk(i)) continue;
+          nElig++;
+          if (!(FW.textShownMask & (1 << i))) cand.push(i);
+        }
+        if (nElig === 0) return;
+        if (cand.length === 0) {
+          FW.textShownMask = 0;
+          for (let i = 0; i < TEXT_SLOTS; i++) {
+            if (slotOk(i) && !(nElig > 1 && i === FW.lastTextIdx)) cand.push(i);
+          }
+        }
+        if (cand.length === 0) return;
+        showTextSlot(cand[(Math.random() * cand.length) | 0], false);
+        return;
+      }
+      for (let k = 0; k < TEXT_SLOTS; k++) {
+        const i = (FW.lastTextIdx + 1 + k) % TEXT_SLOTS;
+        if (slotOk(i)) { showTextSlot(i, false); return; }
+      }
+    }
+
+    function saveTextOverlay() {
+      if (FW.activeTextBgEff === -2) return;
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const lh = Math.min(8, h);
+      const offY = Math.floor((h - lh) / 2) + FW.cfg.txtY;
+      FW.textOvLow = Math.max(0, offY);
+      FW.textOvHigh = Math.min(h - 1, offY + lh - 1);
+      if (FW.textOvHigh < FW.textOvLow) { FW.textOverlayBuf = null; return; }
+      const rows = FW.textOvHigh - FW.textOvLow + 1;
+      FW.textOverlayBuf = new Uint8Array(w * rows * 3);
+      let k = 0;
+      for (let x = 0; x < w; x++) {
+        for (let y = FW.textOvLow; y <= FW.textOvHigh; y++) {
+          const [r, g, b] = getPixColorXY(x, y);
+          FW.textOverlayBuf[k++] = r;
+          FW.textOverlayBuf[k++] = g;
+          FW.textOverlayBuf[k++] = b;
+        }
+      }
+    }
+
+    function restoreTextOverlay() {
+      if (!FW.textOverlayBuf || FW.activeTextBgEff === -2) return;
+      const w = FW.cfg.width;
+      let k = 0;
+      for (let x = 0; x < w; x++) {
+        for (let y = FW.textOvLow; y <= FW.textOvHigh; y++) {
+          drawPixelXY(x, y, FW.textOverlayBuf[k++], FW.textOverlayBuf[k++], FW.textOverlayBuf[k++]);
+        }
+      }
+    }
+
+    function renderRunningText(msNow) {
+      if (!FW.textActive) return;
+      if (FW.activeTextBgEff === -2) clearLeds();
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const lh = Math.min(7, h);
+      const offY = Math.floor((h - lh) / 2) + FW.cfg.txtY;
+      const chars = Array.from(FW.activeText);
+      const fixedRgb = hexToRgb(FW.activeTextCol);
+
+      for (let idx = 0; idx < chars.length; idx++) {
+        const offX = FW.textOffset + idx * 6;
+        if (offX < -5 || offX > w) continue;
+        const ch = chars[idx];
+        const glyph = GLYPHS[ch] || GLYPHS[ch.toUpperCase()] || GLYPHS['?'];
+        const rgb = FW.activeTextRainbow ? hsvToRgb(idx * 25 + FW.gHue, 255, 255) : fixedRgb;
+        for (let row = 0; row < lh; row++) {
+          const mask = glyph[row] || 0;
+          const py = offY + (lh - 1 - row);
+          if (py < 0 || py >= h) continue;
+          for (let col = 0; col < 5; col++) {
+            if (mask & (1 << (4 - col))) {
+              const px = offX + col;
+              if (px >= 0 && px < w) drawPixelXY(px, py, rgb[0], rgb[1], rgb[2]);
+            }
+          }
+        }
+      }
+      if (msNow - FW.lastTextStepMs >= FW.cfg.txtSpd) {
+        FW.lastTextStepMs = msNow;
+        FW.textOffset--;
+        if (FW.textOffset < -chars.length * 6) {
+          stopRunningText();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. УПРАВЛЕНИЕ РЕЖИМАМИ, ТАЙМЕРАМИ, КНОПКОЙ GPIO И ПЕРЕЗАГРУЗКОЙ
+    // =========================================================================
+    function markDirty(kind) {
+      if (kind === 'cfg') FW.cfgDirty = true;
+      else FW.effDirty = true;
+      clearTimeout(FW.dirtyTimer);
+      FW.dirtyTimer = setTimeout(() => {
+        FW.cfgDirty = false;
+        FW.effDirty = false;
+        setSimLog('Отложенная запись во Flash выполнена (/cfg.bin, /eff.bin).');
+      }, 2500);
+    }
+
+    function setEffect(id, night = false, save = true) {
+      if (id < 0 || id >= EFF_COUNT) id = 0;
+      if (FW.textActive) { FW.textActive = false; FW.textOverlayBuf = null; FW.savedEffBeforeText = -1; }
+      FW.efState = {};
+      FW.curEff = id;
+      FW.isNightClock = night;
+      FW.isOn = true;
+      FW.loadingFlag = true;
+      FW.lastAutoMs = performance.now();
+      if (save) markDirty('eff');
+    }
+
+    function nextEffect() {
+      const enabled = [];
+      for (let i = 0; i < EFF_COUNT; i++) if (FW.effP[i].inDemo) enabled.push(i);
+      if (enabled.length === 0) { FW.lastAutoMs = performance.now(); return; }
+      let n = FW.curEff;
+      if (enabled.length === 1) {
+        n = enabled[0];
+      } else if (FW.cfg.rnd) {
+        const others = enabled.filter(i => i !== FW.curEff);
+        n = others[(Math.random() * others.length) | 0];
+      } else {
+        for (let step = 1; step <= EFF_COUNT; step++) {
+          const k = (FW.curEff + step) % EFF_COUNT;
+          if (FW.effP[k].inDemo) { n = k; break; }
+        }
+      }
+      if (enabled.length === 1 && n === FW.curEff && !FW.isNightClock && FW.isOn) {
+        FW.lastAutoMs = performance.now();
+        return;
+      }
+      setEffect(n, false, !FW.cfg.demo);
+    }
+
+    function applyAction(act) {
+      if (act === -2) {
+        FW.isOn = false; FW.immediateText = ''; FW.previewPending = false;
+        if (FW.textActive) stopRunningText();
+        clearLeds();
+      } else if (act === -1) {
+        FW.cfg.demo = false; setEffect(EFF_CLOCK, true);
+      } else if (act === 0) {
+        FW.cfg.demo = true; nextEffect();
+      } else if (act >= 1 && act <= EFF_COUNT) {
+        FW.cfg.demo = false; FW.lastIdleMs = performance.now(); setEffect(act - 1, false);
+      }
+    }
+
+    function checkTimers() {
+      const now = fwNowDate();
+      FW.timers[4].h = FW.dawnH; FW.timers[4].m = FW.dawnM;
+      FW.timers[5].h = FW.duskH; FW.timers[5].m = FW.duskM;
+      for (let i = 0; i < 6; i++) {
+        const t = FW.timers[i];
+        if (t.act <= -3) continue;
+        if (i >= 4 && (!FW.weatherOk || FW.cfg.wSrc === 0)) continue;
+        const late = (now.getHours() * 60 + now.getMinutes() - (t.h * 60 + t.m) + 1440) % 1440;
+        if (late <= 2) {
+          if (!t.fired) {
+            t.fired = true;
+            applyAction(t.act);
+            setSimLog(`Сработал таймер #${i + 1} (действие ${t.act}).`);
+          }
+        } else {
+          t.fired = false;
+        }
+      }
+    }
+
+    // Симуляция 800мс перезагрузки ESP8266 (с применением новых размеров матрицы и пинов)
+    function triggerReboot(reasonText) {
+      clearTimeout(FW.rebootTimer);
+      FW.rebooting = true;
+      FW.textActive = false;
+      FW.textOverlayBuf = null;
+      clearLeds();
+      $('rebootOverlay').classList.add('show');
+      setSimLog(reasonText || 'Перезагрузка ESP8266 (800 мс)...');
+      FW.rebootTimer = setTimeout(() => {
+        FW.cfg = { ...FW.savedCfg };
+        FW.rebooting = false;
+        FW.bootTime = Date.now();
+        FW.lastAutoMs = FW.lastIdleMs = FW.lastTextEndMs = performance.now();
+        initMatrixBuffer();
+        $('rebootOverlay').classList.remove('show');
+        setSimLog(`ESP8266 перезагружен: матрица ${FW.cfg.width}×${FW.cfg.height} (${FW.NUM_LEDS} LED), GPIO${FW.cfg.ledPin} (${COL_ORDER_NAMES[FW.cfg.colOrd]}).`);
+        loadState().catch(() => {});
+      }, 800);
+    }
+
+    // Аппаратная кнопка GPIO (handleButton: 1x вкл/выкл, 2x след.эффект, 3x демо, 4x IP, удержание = яркость)
+    const BTN = { down: false, hold: false, downMs: 0, upMs: 0, clicks: 0, brightDir: true, holdTimer: null, clickTimer: null };
+    function initHwButton() {
+      const el = $('hwBtn');
+      const onDown = ev => {
+        if (!FW.cfg.btnEn || FW.rebooting) return;
+        ev.preventDefault();
+        if (BTN.down) return;
+        BTN.down = true;
+        BTN.hold = false;
+        BTN.downMs = performance.now();
+        el.classList.add('pressed');
+        clearTimeout(BTN.clickTimer);
+        clearInterval(BTN.holdTimer);
+        BTN.holdTimer = setInterval(() => {
+          if (!BTN.down) return;
+          if (!BTN.hold && performance.now() - BTN.downMs > 500) {
+            BTN.hold = true;
+            BTN.brightDir = !BTN.brightDir;
+            BTN.clicks = 0;
+          }
+          if (BTN.hold) {
+            FW.cfg.brightness = clamp(FW.cfg.brightness + (BTN.brightDir ? 4 : -4), 4, 255);
+            FW.savedCfg.brightness = FW.cfg.brightness;
+            if ($('br') && drag !== 'br') { $('br').value = FW.cfg.brightness; $('vBr').innerText = FW.cfg.brightness; }
+          }
+        }, 40);
+      };
+      const onUp = () => {
+        if (!BTN.down) return;
+        BTN.down = false;
+        el.classList.remove('pressed');
+        clearInterval(BTN.holdTimer);
+        if (BTN.hold) {
+          BTN.hold = false;
+          markDirty('cfg');
+          setSimLog(`Кнопка (удержание): яркость сохранена = ${FW.cfg.brightness}.`);
+          loadState().catch(() => {});
+          return;
+        }
+        BTN.clicks++;
+        BTN.upMs = performance.now();
+        clearTimeout(BTN.clickTimer);
+        BTN.clickTimer = setTimeout(() => {
+          const c = BTN.clicks;
+          BTN.clicks = 0;
+          FW.lastIdleMs = performance.now();
+          if (c === 1) {
+            FW.isOn = !FW.isOn;
+            if (!FW.isOn) { FW.immediateText = ''; FW.previewPending = false; if (FW.textActive) stopRunningText(); clearLeds(); }
+            setSimLog(`Кнопка (1 клик): питание ${FW.isOn ? 'ВКЛ' : 'ВЫКЛ'}.`);
+          } else if (c === 2) {
+            FW.cfg.demo = false; FW.savedCfg.demo = false; nextEffect();
+            setSimLog(`Кнопка (2 клика): след. эффект «${EFF_NAMES[FW.curEff]}».`);
+          } else if (c === 3) {
+            FW.cfg.demo = true; FW.savedCfg.demo = true; nextEffect();
+            setSimLog('Кнопка (3 клика): включён авторежим (демо).');
+          } else if (c >= 4) {
+            if (FW.isOn) {
+              FW.immediateText = FW.cfg.useDHCP ? '192.168.0.100' : FW.cfg.ip;
+              setSimLog(`Кнопка (4 клика): бегущая строка IP ${FW.immediateText}.`);
+            }
+          }
+          loadState().catch(() => {});
+        }, 320);
+      };
+      el.addEventListener('pointerdown', onDown);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointerleave', onUp);
+      el.addEventListener('pointercancel', onUp);
+    }
+
+    // =========================================================================
+    // 7. ОТРИСОВКА LED-МАТРИЦЫ НА CANVAS + СХЕМА ДИОДОВ + РАСЧЁТ ТОКА
+    // =========================================================================
+    const canvas = $('ledCanvas');
+    const ctx = canvas.getContext('2d');
+    let canvasCssW = 360, canvasCssH = 360;
+
+    function resizeCanvas() {
+      const stage = $('matrixStage');
+      const rect = stage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvasCssW = Math.max(200, Math.floor(rect.width));
+      canvasCssH = Math.max(200, Math.floor(rect.height));
+      canvas.width = Math.floor(canvasCssW * dpr);
+      canvas.height = Math.floor(canvasCssH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderMatrixCanvas();
+    }
+
+    function computePowerAndBrightness() {
+      if (!FW.isOn || FW.rebooting) {
+        FW.estMa = 0;
+        FW.powerScale = 1;
+        return 0;
+      }
+      const effBr = FW.isNightClock ? Math.max(1, FW.cfg.nClkBr) : FW.cfg.brightness;
+      const brNorm = effBr / 255;
+      let sumRgb = 0;
+      for (let i = 0; i < FW.leds.length; i++) sumRgb += FW.leds[i];
+      // FastLED: ~20 мА на канал при 255 + ~0.5 мА ток покоя чипа WS2812B
+      const rawMa = (sumRgb / 255) * 20 * brNorm + FW.NUM_LEDS * 0.5;
+      if (FW.cfg.curLim > 0 && rawMa > FW.cfg.curLim) {
+        FW.powerScale = FW.cfg.curLim / rawMa;
+        FW.estMa = FW.cfg.curLim;
+      } else {
+        FW.powerScale = 1;
+        FW.estMa = Math.round(rawMa);
+      }
+      return brNorm * FW.powerScale;
+    }
+
+    function renderMatrixCanvas() {
+      const w = FW.cfg.width, h = FW.cfg.height;
+      const pad = 12;
+      const availW = canvasCssW - pad * 2;
+      const availH = canvasCssH - pad * 2;
+      const cell = Math.max(2, Math.min(availW / w, availH / h));
+      const gridW = cell * w;
+      const gridH = cell * h;
+      const ox = (canvasCssW - gridW) / 2;
+      const oy = (canvasCssH - gridH) / 2;
+
+      // Фон корпуса матрицы
+      ctx.fillStyle = '#07080c';
+      ctx.fillRect(0, 0, canvasCssW, canvasCssH);
+
+      // Подложка платы LED
+      ctx.fillStyle = '#0e1017';
+      ctx.strokeStyle = '#232838';
+      ctx.lineWidth = 1;
+      ctx.fillRect(ox - 3, oy - 3, gridW + 6, gridH + 6);
+      ctx.strokeRect(ox - 3, oy - 3, gridW + 6, gridH + 6);
+
+      const scaleFactor = computePowerAndBrightness();
+      // Визуальная гамма для реалистичного восприятия яркости на экране монитора
+      const visGain = scaleFactor > 0 ? Math.pow(scaleFactor, 0.52) : 0;
+      const gap = cell >= 12 ? 2 : (cell >= 6 ? 1 : 0.4);
+      const ledSize = Math.max(1.5, cell - gap);
+      const radius = cell >= 10 ? Math.min(3.5, ledSize * 0.25) : 0;
+
+      for (let y = 0; y < h; y++) {
+        // y=0 снизу -> на canvas это нижняя строка (h - 1 - y)
+        const py = oy + (h - 1 - y) * cell + gap * 0.5;
+        for (let x = 0; x < w; x++) {
+          const px = ox + x * cell + gap * 0.5;
+          const idx = getPixelNumber(x, y);
+          let r = 0, g = 0, b = 0;
+          if (idx >= 0 && visGain > 0) {
+            const o = idx * 3;
+            r = Math.min(255, (FW.leds[o] * visGain) | 0);
+            g = Math.min(255, (FW.leds[o + 1] * visGain) | 0);
+            b = Math.min(255, (FW.leds[o + 2] * visGain) | 0);
+          }
+
+          if (r + g + b < 8) {
+            ctx.fillStyle = '#151822';
+            if (radius > 0) drawRoundRect(ctx, px, py, ledSize, ledSize, radius);
+            else ctx.fillRect(px, py, ledSize, ledSize);
+          } else {
+            // Лёгкое свечение (ореол диффузора) для ярких пикселей
+            if (cell >= 7 && (r + g + b) > 90) {
+              ctx.fillStyle = `rgba(${r},${g},${b},0.22)`;
+              ctx.fillRect(px - 1.5, py - 1.5, ledSize + 3, ledSize + 3);
+            }
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            if (radius > 0) drawRoundRect(ctx, px, py, ledSize, ledSize, radius);
+            else ctx.fillRect(px, py, ledSize, ledSize);
+          }
+        }
+      }
+
+      // Оверлей «Схема диодов» (проверка mType, angle, dir)
+      if (FW.showWiring) {
+        const coords = new Array(FW.NUM_LEDS);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = getPixelNumber(x, y);
+            if (idx >= 0 && idx < FW.NUM_LEDS) {
+              coords[idx] = [ox + (x + 0.5) * cell, oy + (h - 1 - y + 0.5) * cell];
+            }
+          }
+        }
+        ctx.save();
+        ctx.strokeStyle = 'rgba(96, 165, 250, 0.72)';
+        ctx.lineWidth = Math.max(1, Math.min(2.2, cell * 0.12));
+        ctx.beginPath();
+        for (let i = 0; i < FW.NUM_LEDS; i++) {
+          const p = coords[i];
+          if (!p) continue;
+          if (i === 0) ctx.moveTo(p[0], p[1]);
+          else ctx.lineTo(p[0], p[1]);
+        }
+        ctx.stroke();
+
+        // Стрелки направления на ключевых сегментах
+        const stepArrow = Math.max(1, Math.floor(FW.NUM_LEDS / 28));
+        ctx.fillStyle = 'rgba(147, 197, 253, 0.92)';
+        for (let i = 0; i < FW.NUM_LEDS - 1; i += stepArrow) {
+          const a = coords[i], b = coords[i + 1];
+          if (!a || !b) continue;
+          const dx = b[0] - a[0], dy = b[1] - a[1];
+          const len = Math.hypot(dx, dy);
+          if (len < 3) continue;
+          const ux = dx / len, uy = dy / len;
+          const mx = (a[0] + b[0]) * 0.5, my = (a[1] + b[1]) * 0.5;
+          const as = Math.max(2.5, Math.min(5.5, cell * 0.25));
+          ctx.beginPath();
+          ctx.moveTo(mx + ux * as, my + uy * as);
+          ctx.lineTo(mx - ux * as - uy * as * 0.65, my - uy * as + ux * as * 0.65);
+          ctx.lineTo(mx - ux * as + uy * as * 0.65, my - uy * as - ux * as * 0.65);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Маркер начала (0 — зелёный) и конца (N-1 — красный)
+        const p0 = coords[0], pEnd = coords[FW.NUM_LEDS - 1];
+        const rMark = Math.max(5, Math.min(11, cell * 0.42));
+        if (p0) {
+          ctx.fillStyle = '#16a34a';
+          ctx.beginPath(); ctx.arc(p0[0], p0[1], rMark, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.max(8, Math.min(11, cell * 0.48)) | 0}px system-ui`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('0', p0[0], p0[1] + 0.5);
+        }
+        if (pEnd) {
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath(); ctx.arc(pEnd[0], pEnd[1], rMark, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.max(7, Math.min(10, cell * 0.42)) | 0}px system-ui`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(String(FW.NUM_LEDS - 1), pEnd[0], pEnd[1] + 0.5);
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawRoundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.lineTo(x + w - r, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + r);
+      c.lineTo(x + w, y + h - r);
+      c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      c.lineTo(x + r, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - r);
+      c.lineTo(x, y + r);
+      c.quadraticCurveTo(x, y, x + r, y);
+      c.closePath();
+      c.fill();
+    }
+
+    function updateTelemetryUI() {
+      const dot = $('emuDot'), st = $('emuStatusTxt');
+      if (FW.offline) {
+        dot.className = 'status-dot err'; st.textContent = 'Нет связи с платой';
+      } else if (FW.rebooting) {
+        dot.className = 'status-dot reb'; st.textContent = 'Перезагрузка…';
+      } else if (!FW.isOn) {
+        dot.className = 'status-dot off'; st.textContent = 'Питание выкл';
+      } else {
+        dot.className = 'status-dot'; st.textContent = `LED Матрица · ${FW.cfg.host}`;
+      }
+
+      $('telRes').textContent = `${FW.cfg.width}×${FW.cfg.height} = ${FW.NUM_LEDS} LED`;
+
+      let modeStr = FW.isNightClock ? 'Ночн.часы' : (FW.cfg.demo ? 'Демо' : 'Ручной');
+      if (FW.textActive) modeStr += ' + Строка';
+      $('telMode').textContent = FW.isOn ? `${modeStr} · ${EFF_NAMES[FW.curEff]}` : 'Выключено';
+
+      const limTxt = FW.cfg.curLim > 0 ? `${FW.cfg.curLim} мА` : 'без лим.';
+      const throttled = FW.powerScale < 0.99;
+      $('telMa').innerHTML = throttled
+        ? `<span class="warn">${FW.estMa} / ${limTxt} (огр.)</span>`
+        : `${FW.estMa} / ${limTxt}`;
+
+      const brVal = FW.isNightClock ? Math.max(1, FW.cfg.nClkBr) : FW.cfg.brightness;
+      $('telBr').textContent = FW.isNightClock ? `${brVal} / 255 (ночн.)` : `${brVal} / 255`;
+
+      const pwrTxt = FW.cfg.pwrEn
+        ? `Реле GPIO${FW.cfg.pwrPin} (${FW.isOn ? (FW.cfg.pwrHi ? 'HIGH' : 'LOW') : (FW.cfg.pwrHi ? 'LOW' : 'HIGH')})`
+        : 'Реле выкл';
+      const btnTxt = FW.cfg.btnEn ? `Кнопка GPIO${FW.cfg.btnPin}` : 'Кнопка выкл';
+      $('telHw').textContent = `Лента GPIO${FW.cfg.ledPin} (${COL_ORDER_NAMES[FW.cfg.colOrd]}) · ${btnTxt} · ${pwrTxt}`;
+
+      const up = Math.floor((Date.now() - FW.bootTime) / 1000);
+      $('telUptime').textContent = `Uptime: ${up}с`;
+    }
+
+    function updateHardwareControlsUI() {
+      const btn = $('hwBtn');
+      btn.disabled = !FW.cfg.btnEn;
+      btn.textContent = FW.cfg.btnEn ? `🔘 Кнопка (GPIO${FW.cfg.btnPin})` : '🔘 Кнопка (выкл)';
+    }
+
+    function toggleWiring() {
+      FW.showWiring = !FW.showWiring;
+      $('btnWire').classList.toggle('active', FW.showWiring);
+      renderMatrixCanvas();
+    }
+
+    function testTimerAction() {
+      const idx = FW.timers.findIndex(t => t.act > -3);
+      if (idx < 0) {
+        showMsg('Все таймеры сейчас в статусе «Не используется». Задайте действие во вкладке «Таймеры» и нажмите «Сохранить таймеры», чтобы протестировать его.');
+        return;
+      }
+      applyAction(FW.timers[idx].act);
+      setSimLog(`Тест таймера #${idx + 1}: применено действие (${FW.timers[idx].act}).`);
+      loadState().catch(() => {});
+    }
+
+    async function resetEmulator() {
+      if (!await showConfirm('Сбросить эмулятор к заводским настройкам прошивки (16×16, Огонь, 3 стандартные строки)?')) return;
+      FW.cfg = makeDefaultConfig();
+      FW.savedCfg = makeDefaultConfig();
+      FW.effP = EFF_NAMES.map(() => ({ spd: 120, scale: 128, inDemo: true }));
+      FW.timers = [
+        { h: 0, m: 0, act: -3, fired: false },
+        { h: 0, m: 0, act: -3, fired: false },
+        { h: 0, m: 0, act: -3, fired: false },
+        { h: 0, m: 0, act: -3, fired: false },
+        { h: 7, m: 0, act: -3, fired: false },
+        { h: 20, m: 0, act: -3, fired: false }
+      ];
+      FW.texts = makeDefaultTexts();
+      FW.isOn = true;
+      FW.isNightClock = false;
+      FW.curEff = EFF_FIRE;
+      FW.offline = false;
+      $('simOfflineChk').checked = false;
+      FW.textActive = false;
+      FW.bootTime = Date.now();
+      initMatrixBuffer();
+      setSimLog('Эмулятор сброшен к заводским настройкам (16×16).');
+      await loadState();
+      fillBgEffs();
+      await loadCfg();
+      await loadTexts(0);
+      await loadTmrs();
+    }
+
+    // =========================================================================
+    // 8. ГЛАВНЫЙ ЦИКЛ ЭМУЛЯЦИИ (loop() ПРОШИВКИ)
+    // =========================================================================
+    let lastTelemMs = 0;
+    function fwLoop(msNow) {
+      requestAnimationFrame(fwLoop);
+
+      if (msNow - FW.lastHalfSec >= 500) {
+        FW.lastHalfSec = msNow;
+        FW.dotFlag = !FW.dotFlag;
+        if (!FW.rebooting) checkTimers();
+      }
+
+      if (!FW.rebooting && FW.isOn) {
+        // Автовозврат в демо-режим после бездействия (idleMin)
+        if (!FW.cfg.demo && !FW.isNightClock && FW.cfg.idleMin > 0 && (msNow - FW.lastIdleMs >= FW.cfg.idleMin * 60000)) {
+          FW.cfg.demo = true;
+          FW.savedCfg.demo = true;
+          FW.lastAutoMs = msNow;
+          nextEffect();
+          setSimLog(`Автовозврат в демо-режим после ${FW.cfg.idleMin} мин бездействия.`);
+        }
+        // Автосмена эффектов в демо-режиме (autoSec)
+        if (FW.cfg.demo && !FW.textActive && (msNow - FW.lastAutoMs >= FW.cfg.autoSec * 1000)) {
+          nextEffect();
+        }
+
+        if (!FW.textActive) startNextRunningText(msNow);
+
+        let effDelay = Math.round(mapRange(255 - FW.effP[FW.curEff].spd, 0, 255, 10, 120));
+        if (FW.curEff === EFF_CLOCK) effDelay = 200;
+        else if (FW.curEff === EFF_WEATHER) effDelay = 150;
+
+        const effDue = (!FW.textActive || FW.activeTextBgEff !== -2) && (msNow - FW.lastEffMs >= effDelay);
+        const textDue = FW.textActive && (msNow - FW.lastTextStepMs >= FW.cfg.txtSpd);
+
+        if (effDue || textDue) {
+          if (effDue) {
+            FW.lastEffMs = msNow;
+            if (!FW.textActive || FW.activeTextBgEff !== -2) runEffect(FW.curEff, msNow);
+          }
+          if (FW.textActive) {
+            saveTextOverlay();
+            renderRunningText(msNow);
+            renderMatrixCanvas();
+            restoreTextOverlay();
+          } else {
+            renderMatrixCanvas();
+          }
+        }
+      } else {
+        renderMatrixCanvas();
+      }
+
+      if (msNow - lastTelemMs >= 250) {
+        lastTelemMs = msNow;
+        updateTelemetryUI();
+      }
+    }
+
+    // =========================================================================
+    // 9. MOCK-БЭКЕНД ESP8266 (/api/* 1-в-1 С СЕРВЕРОМ ПРОШИВКИ)
+    // =========================================================================
+    function textBytesUsed(exceptIdx = -1) {
+      let total = 0;
+      for (let i = 0; i < TEXT_SLOTS; i++) {
+        if (i !== exceptIdx && FW.texts[i].txt) total += UTF8.encode(FW.texts[i].txt).length + 1;
+      }
+      return total;
+    }
+
+    function truncatePreview(str, maxChars = 20) {
+      const chars = Array.from(str || '');
+      return chars.length > maxChars ? chars.slice(0, maxChars).join('') + '...' : str;
+    }
+
+    function mkResp(status, body, isJson = false) {
+      const text = isJson ? JSON.stringify(body) : String(body);
+      return {
+        ok: status >= 200 && status < 300,
+        status,
+        async text() { return text; },
+        async json() { return JSON.parse(text); }
+      };
+    }
+
+    function okLedPin(p) { return [2, 4, 5, 12, 13, 14].includes(p); }
+    function okIoPin(p) { return [0, 2, 4, 5, 12, 13, 14, 15, 16].includes(p); }
+
+    function sanitizeConfig(c) {
+      c.width = clamp(Math.round(c.width || 16), 8, 128);
+      c.height = clamp(Math.round(c.height || 16), 8, 128);
+      if (c.width * c.height > MAX_LEDS) { c.width = 16; c.height = 16; }
+      if (c.mType < 0 || c.mType > 1) c.mType = 0;
+      if (c.angle < 0 || c.angle > 3) c.angle = 1;
+      if (c.dir < 0 || c.dir > 3) c.dir = 3;
+      if (c.colOrd < 0 || c.colOrd > 5) c.colOrd = 0;
+      if (!okLedPin(c.ledPin)) c.ledPin = 4;
+      if (!okIoPin(c.btnPin)) c.btnPin = 5;
+      if (!okIoPin(c.pwrPin)) c.pwrPin = 16;
+      if (c.btnType < 0 || c.btnType > 1) c.btnType = 1;
+      if (c.btnType === 1 && c.btnPin === 16) c.btnPin = 5;
+      if (c.btnEn && c.btnPin === c.ledPin) c.btnEn = false;
+      if (c.pwrEn && c.pwrPin === c.ledPin) c.pwrEn = false;
+      if (c.btnEn && c.pwrEn && c.btnPin === c.pwrPin) c.pwrEn = false;
+      if (c.brightness < 4) c.brightness = 4;
+      if (!c.apName) c.apName = 'PanelAP';
+      if (!c.apPass || c.apPass.length < 8) c.apPass = '12341234';
+      if (!c.otaPass || c.otaPass.length < 4) c.otaPass = 'ledpanel';
+      if (!c.host) c.host = 'WiFiPanel';
+      if (!c.ntp) c.ntp = 'pool.ntp.org';
+      if (!c.tz) c.tz = 'MSK-3';
+      c.nClkCol = clamp(c.nClkCol | 0, 0, 6);
+      c.nClkBr = clamp(c.nClkBr | 0, 1, 255);
+      c.wSrc = clamp(c.wSrc | 0, 0, 2);
+      c.wPerMin = clamp(c.wPerMin | 0, 5, 1440);
+      c.autoSec = clamp(c.autoSec | 0, 5, 65000);
+      c.idleMin = clamp(c.idleMin | 0, 0, 1440);
+      c.txtInt = clamp(c.txtInt | 0, 0, 65000);
+      c.txtSpd = clamp(c.txtSpd | 0, 10, 250);
+      c.txtY = clamp(c.txtY | 0, -16, 16);
+      c.curLim = c.curLim <= 0 ? 0 : clamp(c.curLim | 0, 100, 20000);
+    }
+
+    async function mockFetch(url, opts = {}) {
+      await new Promise(r => setTimeout(r, 20));
+      if (FW.offline) throw new Error('Failed to fetch');
+
+      const method = (opts.method || 'GET').toUpperCase();
+      const parsed = new URL(url, 'http://panel.local');
+      const path = parsed.pathname;
+
+      if (path === '/api/ping') return mkResp(200, '1');
+
+      if (path === '/api/state' && method === 'GET') {
+        const tempVal = FW.cfg.wFar ? Math.round(FW.curTemp * 9 / 5) + 32 : FW.curTemp;
+        return mkResp(200, {
+          dirty: FW.cfgDirty || FW.effDirty,
+          serr: FW.saveErr,
+          fs: FW.fsOk,
+          host: FW.cfg.host,
+          on: FW.isOn,
+          ef: FW.curEff,
+          br: FW.cfg.brightness,
+          sp: FW.effP[FW.curEff].spd,
+          sc: FW.effP[FW.curEff].scale,
+          dm: FW.cfg.demo,
+          rn: FW.cfg.rnd,
+          wOk: FW.weatherOk && FW.cfg.wSrc > 0,
+          temp: tempVal,
+          tu: FW.cfg.wFar ? 'F' : 'C',
+          effs: EFF_NAMES,
+          ed: FW.effP.map(e => e.inDemo ? '1' : '0').join(''),
+          up: Math.floor((Date.now() - FW.bootTime) / 1000)
+        }, true);
+      }
+
+      if (path === '/api/cmd' && method === 'GET') {
+        const a = parsed.searchParams.get('a') || '';
+        const v = parsed.searchParams.get('v') || '';
+        const n = parseInt(v, 10) || 0;
+        FW.lastIdleMs = performance.now();
+
+        if (a === 'pwr') {
+          FW.isOn = !FW.isOn;
+          if (!FW.isOn) { FW.immediateText = ''; FW.previewPending = false; if (FW.textActive) stopRunningText(); clearLeds(); }
+          setSimLog(`Питание матрицы: ${FW.isOn ? 'ВКЛ' : 'ВЫКЛ'}.`);
+        } else if (a === 'nclk') {
+          FW.cfg.demo = false; FW.savedCfg.demo = false;
+          setEffect(EFF_CLOCK, true);
+          setSimLog(`Включены ночные часы (яркость ${FW.cfg.nClkBr}).`);
+        } else if (a === 'ef') {
+          FW.cfg.demo = false; FW.savedCfg.demo = false; markDirty('cfg');
+          setEffect(n, false);
+          setSimLog(`Выбран эффект #${FW.curEff + 1} «${EFF_NAMES[FW.curEff]}».`);
+        } else if (a === 'next') {
+          FW.cfg.demo = false; FW.savedCfg.demo = false; markDirty('cfg');
+          nextEffect();
+          setSimLog(`Следующий эффект: #${FW.curEff + 1} «${EFF_NAMES[FW.curEff]}».`);
+        } else if (a === 'ed') {
+          if (n >= 0 && n < EFF_COUNT) {
+            FW.effP[n].inDemo = !FW.effP[n].inDemo;
+            markDirty('eff');
+          }
+        } else if (a === 'edall') {
+          const f = n !== 0;
+          FW.effP.forEach(e => e.inDemo = f);
+          markDirty('eff');
+          setSimLog(f ? 'Все эффекты включены в авторежим.' : 'Все эффекты убраны из авторежима.');
+        } else if (a === 'br') {
+          FW.cfg.brightness = clamp(n, 4, 255);
+          FW.savedCfg.brightness = FW.cfg.brightness;
+          markDirty('cfg');
+        } else if (a === 'sp') {
+          FW.effP[FW.curEff].spd = clamp(n, 1, 255);
+          markDirty('eff');
+        } else if (a === 'sc') {
+          FW.effP[FW.curEff].scale = clamp(n, 0, 255);
+          FW.efState = {};
+          FW.loadingFlag = true;
+          markDirty('eff');
+        } else if (a === 'dm') {
+          FW.cfg.demo = n !== 0; FW.savedCfg.demo = FW.cfg.demo;
+          FW.lastAutoMs = performance.now();
+          markDirty('cfg');
+        } else if (a === 'rn') {
+          FW.cfg.rnd = n !== 0; FW.savedCfg.rnd = FW.cfg.rnd;
+          markDirty('cfg');
+        } else if (a === 'imm') {
+          if (FW.isOn) FW.immediateText = v;
+        } else if (a === 'time') {
+          FW.timeOffsetSec = n - Math.floor(Date.now() / 1000);
+          setSimLog('Время синхронизировано с браузером.');
+        }
+        return mkResp(200, 'OK');
+      }
+
+      if (path === '/api/cfg' && method === 'GET') {
+        return mkResp(200, { ...FW.savedCfg }, true);
+      }
+
+      if (path === '/api/cfg' && method === 'POST') {
+        const d = JSON.parse(opts.body || '{}');
+        const nw = Number(d.width ?? FW.cfg.width);
+        const nh = Number(d.height ?? FW.cfg.height);
+        if (nw < 1 || nh < 1 || nw > 255 || nh > 255 || nw * nh > MAX_LEDS) {
+          return mkResp(400, 'TOO_BIG');
+        }
+
+        const prev = { ...FW.cfg };
+        const next = { ...FW.savedCfg };
+        Object.keys(next).forEach(k => {
+          if (d[k] !== undefined) next[k] = d[k];
+        });
+        sanitizeConfig(next);
+        FW.savedCfg = next;
+
+        const hw = next.width !== prev.width || next.height !== prev.height ||
+                   next.ledPin !== prev.ledPin || next.colOrd !== prev.colOrd;
+        const netChg = next.ssid !== prev.ssid || next.pass !== prev.pass ||
+                       next.apName !== prev.apName || next.apPass !== prev.apPass ||
+                       next.host !== prev.host || next.otaPass !== prev.otaPass ||
+                       next.useDHCP !== prev.useDHCP || next.ip !== prev.ip || next.gtw !== prev.gtw;
+        const limOff = next.curLim === 0 && prev.curLim !== 0;
+        const reb = hw || netChg || limOff || Boolean(d.reb);
+
+        if (reb) {
+          // Как в реальном скетче: сохраняем на Flash и запускаем 800 мс перезагрузку
+          triggerReboot(`Применение настроек (${next.width}×${next.height}) · перезагрузка ESP8266...`);
+        } else {
+          // Немедленно применяем все программные и пиновые настройки (angle, dir, mType, часы, строка, кнопка, реле)
+          if (next.txtRnd !== prev.txtRnd) FW.textShownMask = 0;
+          FW.cfg = { ...next };
+          updateHardwareControlsUI();
+          setSimLog('Настройки сохранены и применены мгновенно.');
+        }
+        FW.lastIdleMs = performance.now();
+        return mkResp(200, reb ? 'RB' : 'OK');
+      }
+
+      if (path === '/api/texts' && method === 'GET') {
+        return mkResp(200, {
+          used: textBytesUsed(-1),
+          budget: TEXT_BUDGET,
+          list: FW.texts.map(s => ({ en: s.en, p: truncatePreview(s.txt, 20) }))
+        }, true);
+      }
+
+      if (path === '/api/text' && method === 'GET') {
+        const i = parseInt(parsed.searchParams.get('i') || '0', 10);
+        if (i < 0 || i >= TEXT_SLOTS) return mkResp(400, 'ERR');
+        return mkResp(200, { ...FW.texts[i] }, true);
+      }
+
+      if (path === '/api/texts' && method === 'POST') {
+        const d = JSON.parse(opts.body || '{}');
+        const i = Number(d.i) || 0;
+        if (i >= 0 && i < TEXT_SLOTS) {
+          const nt = String(d.txt || '');
+          const len = UTF8.encode(nt).length;
+          if (len >= TEXT_MAX) return mkResp(413, 'TOO_LONG');
+          if (textBytesUsed(i) + (len ? len + 1 : 0) > TEXT_BUDGET) return mkResp(507, 'NO_MEM');
+          const slot = { ...makeEmptySlot(), ...d, txt: nt };
+          delete slot.i;
+          FW.texts[i] = slot;
+          setSimLog(`Строка #${i + 1} сохранена (/t${i}.bin, занято ${textBytesUsed(-1)}/${TEXT_BUDGET} Б).`);
+        }
+        return mkResp(200, 'OK');
+      }
+
+      if (path === '/api/preview' && method === 'POST') {
+        const d = JSON.parse(opts.body || '{}');
+        const nt = String(d.txt || '');
+        if (UTF8.encode(nt).length >= TEXT_MAX) return mkResp(413, 'TOO_LONG');
+        if (!nt) return mkResp(400, 'EMPTY');
+        if (!FW.isOn) return mkResp(409, 'OFF');
+        FW.previewTxt = nt;
+        FW.previewSlot = { ...makeEmptySlot(), ...d };
+        if (FW.textActive) stopRunningText();
+        FW.previewPending = true;
+        FW.lastIdleMs = performance.now();
+        return mkResp(200, 'OK');
+      }
+
+      if (path === '/api/timers' && method === 'GET') {
+        return mkResp(200, FW.timers.map((t, i) => ({
+          h: i === 4 ? FW.dawnH : (i === 5 ? FW.duskH : t.h),
+          m: i === 4 ? FW.dawnM : (i === 5 ? FW.duskM : t.m),
+          act: t.act
+        })), true);
+      }
+
+      if (path === '/api/timers' && method === 'POST') {
+        const arr = JSON.parse(opts.body || '[]');
+        for (let i = 0; i < 6 && i < arr.length; i++) {
+          if (i < 4) {
+            FW.timers[i].h = clamp(Number(arr[i].h) || 0, 0, 23);
+            FW.timers[i].m = clamp(Number(arr[i].m) || 0, 0, 59);
+          }
+          FW.timers[i].act = clamp(Number(arr[i].act ?? -3), -3, EFF_COUNT);
+          FW.timers[i].fired = false;
+        }
+        setSimLog('Таймеры сохранены (/tmr.bin).');
+        return mkResp(200, 'OK');
+      }
+
+      if (path === '/api/restore' && method === 'POST') {
+        try {
+          const fd = opts.body;
+          const file = fd && fd.get ? fd.get('file') : null;
+          if (!file) return mkResp(400, 'Нет файла');
+          const buf = await file.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          // Проверка магического заголовка BACKUP_MAGIC (0x504E4C42 = "BLNP" little-endian) + JSON-нагрузки
+          const magic = new DataView(buf).getUint32(0, true);
+          if (bytes.length < 16 || magic !== 0x504E4C42) return mkResp(400, 'Это не файл резервной копии');
+          const jsonText = new TextDecoder().decode(bytes.slice(8));
+          const data = JSON.parse(jsonText);
+          if (!data || !data.cfg || !Array.isArray(data.effP) || !Array.isArray(data.texts)) {
+            return mkResp(400, 'Повреждённая структура файла');
+          }
+          const nextCfg = { ...makeDefaultConfig(), ...data.cfg };
+          sanitizeConfig(nextCfg);
+          FW.savedCfg = nextCfg;
+          FW.effP = data.effP.slice(0, EFF_COUNT);
+          while (FW.effP.length < EFF_COUNT) FW.effP.push({ spd: 120, scale: 128, inDemo: true });
+          FW.curEff = clamp(Number(data.curEff) || 0, 0, EFF_COUNT - 1);
+          if (Array.isArray(data.timers)) {
+            for (let i = 0; i < 6 && i < data.timers.length; i++) {
+              FW.timers[i] = { ...FW.timers[i], ...data.timers[i], fired: false };
+            }
+          }
+          FW.texts = Array.from({ length: TEXT_SLOTS }, (_, i) => ({ ...makeEmptySlot(), ...(data.texts[i] || {}) }));
+          triggerReboot(`Восстановление копии «${file.name}» · перезагрузка...`);
+          return mkResp(200, 'OK');
+        } catch (err) {
+          return mkResp(400, 'Ошибка чтения файла резервной копии');
+        }
+      }
+
+      if (path === '/api/fsformat' && method === 'POST') {
+        FW.fsOk = true;
+        triggerReboot('Форматирование LittleFS · перезагрузка...');
+        return mkResp(200, 'OK');
+      }
+
+      return mkResp(404, 'Not found');
+    }
+
+    function toggleSimOffline(isOff) {
+      FW.offline = isOff;
+      setSimLog(isOff ? 'Симуляция потери связи включена.' : 'Связь с панелью восстановлена.');
+      poll();
+    }
+
+    function downloadBk() {
+      if (FW.offline) {
+        netState(false);
+        showMsg('Нет связи с панелью: действие не выполнено.');
+        return;
+      }
+      // Упаковываем бинарный заголовок BACKUP_MAGIC (0x504E4C42) + ver=5 + JSON-снимок
+      const jsonBytes = UTF8.encode(JSON.stringify({
+        cfg: FW.savedCfg,
+        effP: FW.effP,
+        curEff: FW.curEff,
+        timers: FW.timers.map(t => ({ h: t.h, m: t.m, act: t.act })),
+        texts: FW.texts
+      }));
+      const out = new Uint8Array(8 + jsonBytes.length);
+      const dv = new DataView(out.buffer);
+      dv.setUint32(0, 0x504E4C42, true); // BACKUP_MAGIC
+      dv.setUint16(4, 5, true);          // BACKUP_VER
+      dv.setUint16(6, 0, true);
+      out.set(jsonBytes, 8);
+
+      const blob = new Blob([out], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'panel_backup.bin';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setSimLog('Скачан файл резервной копии panel_backup.bin.');
+    }
+
+    // =========================================================================
+    // 10. ОРИГИНАЛЬНЫЙ JS КЛИЕНТ WEB_HTML (1-в-1 С ПРОШИВКОЙ)
+    // =========================================================================
+    let S = {}, T = [], E = [], curTab = 0, drag = null, fails = 0, busy = false, lastKey = '', rebooted = false;
+
+    function sw(i) {
+      curTab = i;
+      if (i === 0) setTimeout(poll, 0);
+      document.querySelectorAll('.tab').forEach((b, k) => b.classList.toggle('a', k == i));
+      document.querySelectorAll('.pane').forEach((p, k) => p.classList.toggle('a', k == i));
+    }
+
+    function togP(id) {
+      let e = $(id);
+      e.type = (e.type == 'password') ? 'text' : 'password';
+    }
+
+    function updIP() {
+      let d = $('useDHCP').checked;
+      $('ip').disabled = d;
+      $('gtw').disabled = d;
+    }
+
+    function netState(ok) {
+      const b = $('net');
+      if (ok) {
+        fails = 0;
+        b.style.display = 'none';
+        document.body.classList.remove('off');
+        $('netT').innerText = new Date().toLocaleTimeString();
+      } else {
+        fails++;
+        b.style.display = 'block';
+        document.body.classList.add('off');
+      }
+    }
+
+    async function api(u, o, ms) {
+      let r;
+      try {
+        r = await mockFetch(u, o || {});
+      } catch (e) {
+        netState(false);
+        let x = new Error('net');
+        x.net = true;
+        throw x;
+      }
+      netState(true);
+      return r;
+    }
+
+    async function poll() {
+      if (document.hidden || busy) return;
+      busy = true;
+      try {
+        if (curTab === 0) await loadState();
+        else await api('/api/ping', null, 3000);
+      } catch (e) {}
+      busy = false;
+    }
+
+    window.addEventListener('unhandledrejection', e => {
+      if (e.reason && e.reason.net) {
+        e.preventDefault();
+        showMsg('Нет связи с панелью: действие не выполнено.');
+      }
+    });
+
+    async function showImm() {
+      let n = await (await api('/api/state')).json();
+      if (!n.on) {
+        await showMsg('Панель выключена: включите её и повторите');
+        return;
+      }
+      await cmd('imm', $('immTxt').value);
+    }
+
+    const SVA = ['ef', 'next', 'ed', 'edall', 'br', 'sp', 'sc', 'dm', 'rn'];
+    let svT = null, svEnd = 0, svHide = null;
+
+    function svTouch() {
+      svEnd = Date.now() + 2500;
+      clearTimeout(svHide);
+      if (!svT) svT = setInterval(svTick, 200);
+      svTick();
+    }
+
+    async function svTick() {
+      let el = $('sv'), left = svEnd - Date.now();
+      el.style.display = 'block';
+      el.className = '';
+      if (left > 0) {
+        el.innerText = 'Сохранение через ' + Math.ceil(left / 1000) + '…';
+        return;
+      }
+      clearInterval(svT);
+      svT = null;
+      el.innerText = 'Отправка…';
+      for (let k = 0; k < 6; k++) {
+        await new Promise(r => setTimeout(r, 500));
+        if (svT) return;
+        try {
+          let n = await (await api('/api/state')).json();
+          if (n.dirty && n.serr) {
+            el.className = 'd';
+            el.innerText = '⚠ Не сохранено: ошибка записи, повтор через 30 с';
+            return;
+          }
+          if (!n.dirty) {
+            el.className = 'ok';
+            el.innerText = '✓ Сохранено';
+            svHide = setTimeout(() => { el.style.display = 'none'; }, 1500);
+            return;
+          }
+        } catch (e) {}
+      }
+      el.innerText = 'Сохранение не подтверждено';
+    }
+
+    async function cmd(a, v = '') {
+      if (SVA.includes(a)) svTouch();
+      await api(`/api/cmd?a=${a}&v=${encodeURIComponent(v)}`);
+      await loadState();
+    }
+
+    function ins(t) {
+      let e = $('sTxt');
+      e.value += t;
+      e.focus();
+    }
+
+    async function loadState() {
+      let r = await api('/api/state');
+      let n = await r.json();
+      if (S.up !== undefined && n.up < S.up) rebooted = true;
+      S = n;
+      E = S.effs;
+      let ed = S.ed || '';
+      if (S.fs === false && !window.fsAsked) {
+        window.fsAsked = true;
+        if (await showConfirm('Файловая система панели не смонтирована, настройки не сохраняются. Отформатировать её? Все сохранённые данные будут удалены.')) {
+          await api('/api/fsformat', { method: 'POST' });
+          await showMsg('Панель перезагружается');
+        }
+      }
+      $('title').innerText = S.host + (S.wOk ? ` (${S.temp > 0 ? '+' : ''}${S.temp}°${S.tu || 'C'})` : '');
+      $('btnPwr').className = S.on ? 'ok' : 'd';
+      const sr = (id, vid, v) => {
+        if (drag !== id) {
+          $(id).value = v;
+          $(vid).innerText = v;
+        }
+      };
+      sr('br', 'vBr', S.br);
+      sr('sp', 'vSp', S.sp);
+      sr('sc', 'vSc', S.sc);
+      $('dm').checked = S.dm;
+      $('rn').checked = S.rn;
+
+      let key = S.ef + '|' + ed + '|' + E.length;
+      if (key !== lastKey) {
+        lastKey = key;
+        $('effs').innerHTML = E.map((name, i) => {
+          let on = ed[i] != '0';
+          return `<div class="efw ${i == S.ef ? 'a' : ''} ${on ? '' : 'off'}"><input type="checkbox" ${on ? 'checked' : ''} onchange="cmd('ed',${i})"><button class="efb" onclick="cmd('ef',${i})">${i + 1}. ${name}</button></div>`;
+        }).join('');
+      }
+      if (rebooted) {
+        rebooted = false;
+        await loadCfg();
+        await loadTexts(Number($('tSlot').value) || 0);
+        await loadTmrs();
+      }
+    }
+
+    let cfgLoaded = false;
+    const DIRV = { 0: [0, 1], 1: [0, 3], 2: [2, 3], 3: [2, 1] };
+
+    function updDir() {
+      let ok = DIRV[+$('angle').value] || [0], d = $('dir');
+      for (const o of d.options) {
+        o.hidden = o.disabled = !ok.includes(+o.value);
+      }
+      if (!ok.includes(+d.value)) d.value = ok[0];
+    }
+
+    async function loadCfg() {
+      let r = await api('/api/cfg');
+      let c = await r.json();
+      ['ssid', 'pass', 'apName', 'apPass', 'otaPass', 'host', 'ip', 'gtw', 'width', 'height', 'mType', 'angle', 'dir', 'colOrd', 'ledPin', 'curLim',
+        'btnPin', 'btnType', 'pwrPin', 'ntp', 'tz', 'nClkCol', 'nClkBr', 'wSrc', 'wCity', 'wKey', 'wPerMin', 'autoSec', 'idleMin', 'txtInt', 'txtSpd', 'txtY']
+        .forEach(k => { if ($(k)) $(k).value = c[k]; });
+      ['useDHCP', 'btnEn', 'pwrEn', 'pwrHi', 'clkRound', 'clk12', 'clkTemp', 'wFar', 'txtEn', 'txtRnd']
+        .forEach(k => { if ($(k)) $(k).checked = c[k]; });
+      $('clkCol').value = '#' + Number(c.clkCol).toString(16).padStart(6, '0');
+      cfgLoaded = true;
+      updDir();
+      updIP();
+    }
+
+    async function saveCfg(reb = false) {
+      if (!cfgLoaded) {
+        await showMsg('Настройки ещё не загружены с панели. Обновите страницу.');
+        return;
+      }
+      let c = {};
+      ['ssid', 'pass', 'apName', 'apPass', 'otaPass', 'host', 'ip', 'gtw', 'ntp', 'tz', 'wCity', 'wKey']
+        .forEach(k => c[k] = $(k).value);
+      ['width', 'height', 'mType', 'angle', 'dir', 'colOrd', 'ledPin', 'curLim', 'btnPin', 'btnType', 'pwrPin', 'nClkCol', 'nClkBr', 'wSrc', 'wPerMin', 'autoSec', 'idleMin', 'txtInt', 'txtSpd', 'txtY']
+        .forEach(k => c[k] = Number($(k).value));
+      ['useDHCP', 'btnEn', 'pwrEn', 'pwrHi', 'clkRound', 'clk12', 'clkTemp', 'wFar', 'txtEn', 'txtRnd']
+        .forEach(k => c[k] = $(k).checked);
+      c.clkCol = parseInt($('clkCol').value.slice(1), 16);
+      c.reb = reb;
+
+      let r = await api('/api/cfg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
+      let t = await r.text();
+      if (!r.ok) {
+        await showMsg(t === 'TOO_BIG' ? 'Слишком большая матрица: максимум 1024 светодиода (например 32x32)' : (t === 'FS_FULL' ? 'Не удалось записать во Flash: память заполнена' : 'Ошибка сохранения: ' + t));
+        return;
+      }
+      await loadState();
+      if (reb || t === 'RB') await showMsg('Сохранено! Перезагрузка...');
+      else await showMsg('Сохранено');
+    }
+
+    function fillBgEffs() {
+      $('sBgEff').innerHTML = `<option value="-1">Текущий эффект</option><option value="-2">Чёрный фон</option>` +
+        E.map((n, i) => `<option value="${i}">${i + 1}. ${n}</option>`).join('');
+    }
+
+    async function loadTexts(sel = 0) {
+      let r = await api('/api/texts');
+      let j = await r.json();
+      T = j.list;
+      $('tMem').innerText = 'Память текстов: ' + j.used + ' из ' + j.budget + ' байт';
+      $('tSlot').innerHTML = T.map((x, i) => `<option value="${i}">#${i + 1} ${x.en ? '[ВКЛ] ' : ''}${(x.p || '— пусто —').replace(/</g, '&lt;')}</option>`).join('');
+      $('tSlot').value = sel;
+      await loadSlot();
+    }
+
+    async function loadSlot() {
+      let r = await api('/api/text?i=' + $('tSlot').value);
+      let s = await r.json();
+      $('sEn').checked = s.en;
+      $('sTxt').value = s.txt;
+      $('sRnb').checked = s.rnb;
+      $('sCol').value = '#' + Number(s.col).toString(16).padStart(6, '0');
+      $('sBgEff').value = s.bgEff;
+      $('sTmOn').checked = s.tmOn;
+      $('sGuar').checked = s.guar;
+      $('sNxt').value = s.nxt;
+      $('sNxtSec').value = s.nxtSec;
+      $('sChOnly').checked = s.chOnly;
+      $('sTmF').value = `${p2(s.tmFH)}:${p2(s.tmFM)}`;
+      $('sTmT').value = `${p2(s.tmTH)}:${p2(s.tmTM)}`;
+      $('sCntOn').checked = s.cntOn;
+      $('sCntYr').checked = s.cntYr;
+      $('sCntDt').value = `${s.cY}-${p2(s.cM)}-${p2(s.cD)}T${p2(s.cH)}:${p2(s.cMn)}`;
+      $('sSchOn').checked = s.schOn;
+      $('sSchYr').checked = s.schYr;
+      $('sSchF').value = `${s.fY}-${p2(s.fM)}-${p2(s.fD)}`;
+      $('sSchT').value = `${s.tY}-${p2(s.tM)}-${p2(s.tD)}`;
+    }
+
+    function slotObj() {
+      if (UTF8.encode($('sTxt').value).length > 607) {
+        showMsg('Слишком длинный текст (макс. 607 байт: около 300 русских букв или 607 латинских)');
+        return null;
+      }
+      let i = Number($('tSlot').value);
+      let dt = $('sCntDt').value.split(/[-T:]/), df = $('sSchF').value.split('-'), dt2 = $('sSchT').value.split('-');
+      let tf = $('sTmF').value.split(':'), tt = $('sTmT').value.split(':');
+      return {
+        i,
+        en: $('sEn').checked,
+        txt: $('sTxt').value,
+        bgEff: Number($('sBgEff').value),
+        rnb: $('sRnb').checked,
+        col: parseInt($('sCol').value.slice(1), 16),
+        guar: $('sGuar').checked,
+        nxt: +$('sNxt').value || 0,
+        nxtSec: +$('sNxtSec').value || 0,
+        chOnly: $('sChOnly').checked,
+        tmOn: $('sTmOn').checked,
+        tmFH: +tf[0] || 0,
+        tmFM: +tf[1] || 0,
+        tmTH: +tt[0] || 0,
+        tmTM: +tt[1] || 0,
+        cntOn: $('sCntOn').checked,
+        cntYr: $('sCntYr').checked,
+        cY: +dt[0] || 2027,
+        cM: +dt[1] || 1,
+        cD: +dt[2] || 1,
+        cH: +dt[3] || 0,
+        cMn: +dt[4] || 0,
+        schOn: $('sSchOn').checked,
+        schYr: $('sSchYr').checked,
+        fY: +df[0] || 2026,
+        fM: +df[1] || 1,
+        fD: +df[2] || 1,
+        tY: +dt2[0] || 2026,
+        tM: +dt2[1] || 12,
+        tD: +dt2[2] || 31
+      };
+    }
+
+    async function previewSlot() {
+      let o = slotObj();
+      if (!o) return;
+      let r = await api('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
+      if (!r.ok) {
+        let m = await r.text();
+        await showMsg(m === 'EMPTY' ? 'Введите текст строки' : (m === 'TOO_LONG' ? 'Слишком длинный текст' : (m === 'OFF' ? 'Панель выключена: включите её и повторите' : 'Ошибка: ' + m)));
+      }
+    }
+
+    async function saveSlot() {
+      let o = slotObj();
+      if (!o) return;
+      let i = o.i;
+      let rs = await api('/api/texts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
+      if (!rs.ok) {
+        let m = await rs.text();
+        await showMsg(m === 'NO_MEM' ? 'Не хватает памяти панели для текстов: сократите или очистите другие строки' : (m === 'FS_FULL' ? 'Не удалось записать во Flash' : 'Ошибка сохранения: ' + m));
+        return;
+      }
+      await loadTexts(i);
+      await showMsg('Строка сохранена');
+    }
+
+    async function loadTmrs() {
+      let r = await api('/api/timers');
+      let a = await r.json();
+      let opts = `<option value="-3">Не используется</option><option value="-2">Выключить</option><option value="-1">Ночные часы</option><option value="0">Демо-режим</option>` +
+        E.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
+      let names = ['Таймер 1', 'Таймер 2', 'Таймер 3', 'Таймер 4', 'Рассвет', 'Закат'];
+      $('tmrs').innerHTML = a.map((t, i) => `<div class="row" style="margin:6px 0"><b style="width:75px">${names[i]}</b>` +
+        (i < 4 ? `<input id="th${i}" type="time" value="${p2(t.h)}:${p2(t.m)}">` : `<small>${p2(t.h)}:${p2(t.m)}</small>`) +
+        `<select id="ta${i}">${opts}</select></div>`).join('');
+      a.forEach((t, i) => $('ta' + i).value = t.act);
+    }
+
+    async function saveTmrs() {
+      let a = [];
+      for (let i = 0; i < 6; i++) {
+        let h = 0, m = 0;
+        if (i < 4) {
+          let p = $('th' + i).value.split(':');
+          h = +p[0] || 0;
+          m = +p[1] || 0;
+        }
+        a.push({ h, m, act: Number($('ta' + i).value) });
+      }
+      await api('/api/timers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) });
+      await showMsg('Таймеры сохранены');
+    }
+
+    async function restoreBk() {
+      let f = $('bkFile').files[0];
+      if (!f) {
+        await showMsg('Выберите файл резервной копии (.bin)');
+        return;
+      }
+      if (!await showConfirm('Восстановить все настройки, эффекты, таймеры и 30 фраз из файла? Панель перезагрузится.')) return;
+      let fd = new FormData();
+      fd.append('file', f, f.name);
+      let r = await api('/api/restore', { method: 'POST', body: fd }, 30000);
+      if (r.ok) {
+        await showMsg('Настройки восстановлены! Панель перезагружается...');
+      } else {
+        await showMsg('Ошибка: ' + (await r.text()));
+      }
+    }
+
+    async function syncTime() {
+      await cmd('time', Math.floor(Date.now() / 1000));
+      await showMsg('Время установлено');
+    }
+
+    // =========================================================================
+    // 11. ЗАПУСК ПРИЛОЖЕНИЯ
+    // =========================================================================
+    window.addEventListener('resize', resizeCanvas);
+
+    (async () => {
+      initMatrixBuffer();
+      initHwButton();
+      await loadState();
+      fillBgEffs();
+      await loadCfg();
+      await loadTexts();
+      await loadTmrs();
+      ['br', 'sp', 'sc'].forEach(id => $(id).addEventListener('pointerdown', () => drag = id));
+      ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, () => drag = null));
+      setInterval(poll, 2000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+      requestAnimationFrame(fwLoop);
+    })();
+  </script>
+</body>
+</html>
