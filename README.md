@@ -1,7 +1,7 @@
 [README.md](https://github.com/user-attachments/files/35578922/README.md)
 # LedPanelLite
 
-**Версия 1.** Облегчённая прошивка для адресной LED-матрицы (WS2812/WS2813) на **ESP8266** со встроенной веб-панелью управления. Идея и часть кода (шрифты, палитры, погодные картинки) взяты из проекта [vvip-68/LedPanelWiFi](https://github.com/vvip-68/LedPanelWiFi), но это отдельная, намного более компактная прошивка: один скетч, без загрузки файлов в файловую систему, без SD-карты и без отдельных приложений.
+**Версия 1.** Облегчённая прошивка для адресной LED-матрицы (WS2812/WS2813) на **ESP8266** со встроенной веб-панелью управления. Идея и часть кода (шрифты, палитры, погодные картинки) взяты из проекта [vvip-68/LedPanelWiFi](https://github.com/vvip-68/LedPanelWiFi), но это отдельная, намного более компактная прошивка: один скетч, без загрузки файлов в файловую систему, без SD-карты и без отдельных приложений. Визуализация веб-интерфейса в файле ledpanellite_esp8266_v6.html 
 
 > Проект не является форком и не связан с автором оригинала. Файлы `fonts.h`, `palettes.h` и `weather.h` принадлежат оригинальному проекту: они не входят в этот репозиторий, их нужно взять оттуда (см. «Установка») и соблюдать лицензию оригинала.
 
@@ -122,4 +122,4 @@
 
 ## Благодарности
 
-Проект вдохновлён [LedPanelWiFi](https://github.com/vvip-68/LedPanelWiFi) (vvip-68) и [GyverPanelWiFi](https://github.com/AlexGyver/GyverPanelWiFi) (AlexGyver).
+Проект вдохновлён [LedPanelWiFi](https://github.com/vvip-68/LedPanelWiFi) (vvip-68) и [GyverPanelWiFi](https://github.com/AlexGyver/GyverPanelWiFi) (AlexGyver). 
